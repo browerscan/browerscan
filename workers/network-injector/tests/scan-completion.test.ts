@@ -8,7 +8,7 @@ const requireTool = createRequire(createRequire(import.meta.url).resolve('wrangl
 const { Miniflare } = requireTool('miniflare');
 const { buildSync } = requireTool('esbuild');
 
-it('counts only the first completion and never changes it on recovery or replay', async () => {
+it('counts only the first completion and keeps replay, recovery and printing read-only', async () => {
   const { outputFiles } = buildSync({
     entryPoints: [fileURLToPath(new URL('../src/worker.ts', import.meta.url))],
     bundle: true,
@@ -52,7 +52,11 @@ it('counts only the first completion and never changes it on recovery or replay'
     expect((await request('collect', { scan_id: expired })).status).toBe(409);
     expect(await count()).toBe(0);
 
-    const responses = await Promise.all([2, 4].map(concurrency => request('collect', { scan_id, concurrency })));
+    const responses = await Promise.all([2, 4].map(concurrency => request('collect', {
+      scan_id,
+      concurrency,
+      screen: '<b>untrusted screen</b>'
+    })));
     expect(responses.map(r => r.status).sort()).toEqual([200, 409]);
     // Simulate a lost success response by recovering through a fresh read.
     const saved = await request(scan_id);
@@ -60,6 +64,30 @@ it('counts only the first completion and never changes it on recovery or replay'
     const snapshot = await saved.text();
     expect((await request('collect', { scan_id, concurrency: 8 })).status).toBe(409);
     expect(await (await request(scan_id)).text() === snapshot).toBe(true);
+    // No R2 binding is present. A required write would fail this real Worker request.
+    const missing = await request(expired + '/pdf', {});
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get('Cache-Control')).toBe('private, no-store');
+    const original = await db.prepare('SELECT * FROM scans WHERE id = ?').bind(scan_id).first();
+    for (let i = 0; i < 2; i++) {
+      const print = await request(scan_id + '/pdf', {});
+      expect(print.status).toBe(200);
+      expect(print.headers.get('Cache-Control')).toBe('private, no-store');
+      expect(print.headers.get('Content-Type')).toContain('text/html');
+      expect(print.headers.get('Content-Disposition')).toBe('inline; filename="browserscan-report.html"');
+      expect(print.headers.get('Referrer-Policy')).toBe('no-referrer');
+      const body = await print.text();
+      const nonce = body.match(/<script nonce="([a-f0-9]+)">/)?.[1];
+      expect(nonce).toBeTruthy();
+      expect(print.headers.get('Content-Security-Policy')).toContain("script-src 'nonce-" + nonce + "'");
+      expect(body.includes('&lt;b&gt;untrusted screen&lt;/b&gt;')).toBe(true);
+      expect(body.includes('<b>untrusted screen</b>')).toBe(false);
+      expect(body.includes(scan_id)).toBe(false);
+      expect(body.includes('window.print()')).toBe(true);
+      expect(body.includes('onclick=')).toBe(false);
+    }
+    const after = await db.prepare('SELECT * FROM scans WHERE id = ?').bind(scan_id).first();
+    expect(JSON.stringify(after) === JSON.stringify(original)).toBe(true);
     expect(await count()).toBe(1);
   } finally {
     await runtime.dispose();

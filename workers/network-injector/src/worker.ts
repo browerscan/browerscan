@@ -11,7 +11,7 @@ import {
   buildProtocolFingerprints,
   generateScanId
 } from './services/fingerprint';
-import { generateReportHtml, generatePdfFilename } from './services/pdf';
+import { printHeaders, printResponse } from '@browserscan/ui';
 import {
   analyzeBehavior,
   hashIp,
@@ -336,8 +336,7 @@ app.get('/api/scan/:id', async (c) => {
     c.header('Cache-Control', 'private, max-age=30');
     c.header('ETag', scanId);
     return c.json({ status: 'ok', data: report });
-  } catch (error) {
-    console.error('scan/:id error:', error);
+  } catch {
     return c.json({ status: 'error', message: 'Failed to fetch scan' }, 500);
   }
 });
@@ -346,38 +345,22 @@ app.get('/api/scan/:id', async (c) => {
  * Generate PDF report
  */
 app.post('/api/scan/:id/pdf', async (c) => {
+  for (const [name, value] of Object.entries(printHeaders)) c.header(name, value);
   try {
     const scanId = c.req.param('id');
-
     const row = await c.env.DB.prepare(
       'SELECT report_blob FROM scans WHERE id = ?'
     ).bind(scanId).first<{ report_blob?: string }>();
-
-    if (!row || !row.report_blob) {
+    if (!row?.report_blob) {
       return c.json({ status: 'error', message: 'Scan not found' }, 404);
     }
 
     const report = JSON.parse(row.report_blob) as ScanReport;
-    const html = generateReportHtml(report);
-
-    // Store HTML in R2 for later access
-    const filename = generatePdfFilename(scanId);
-    const key = `reports/${new Date().toISOString().slice(0, 7)}/${filename.replace('.pdf', '.html')}`;
-
-    await c.env.REPORTS_BUCKET.put(key, html, {
-      httpMetadata: { contentType: 'text/html' },
-      customMetadata: { scanId, createdAt: Date.now().toString() }
-    });
-
-    // Return HTML directly for now (client can print to PDF)
-    return new Response(html, {
-      headers: {
-        'Content-Type': 'text/html',
-        'Content-Disposition': `inline; filename="${filename.replace('.pdf', '.html')}"`
-      }
-    });
-  } catch (error) {
-    console.error('scan/:id/pdf error:', error);
+    if (report.meta.scan_id !== scanId) {
+      return c.json({ status: 'error', message: 'Scan not found' }, 404);
+    }
+    return printResponse(report);
+  } catch {
     return c.json({ status: 'error', message: 'Failed to generate report' }, 500);
   }
 });

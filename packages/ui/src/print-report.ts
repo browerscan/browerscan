@@ -1,17 +1,9 @@
-/**
- * PDF Generation Service
- * Creates comprehensive PDF reports from scan data
- *
- * Note: This uses a text-based approach since jsPDF doesn't work in Workers.
- * We'll generate a downloadable HTML report that can be printed to PDF.
- */
-
 import type { ScanReport } from '@browserscan/types';
 
 /**
  * Escape HTML special characters to prevent XSS injection
  */
-function escapeHtml(text: string): string {
+function escapeHtml(text: string | number): string {
   const htmlEscapeMap: Record<string, string> = {
     '&': '&amp;',
     '<': '&lt;',
@@ -19,14 +11,37 @@ function escapeHtml(text: string): string {
     '"': '&quot;',
     "'": '&#039;'
   };
-  return text.replace(/[&<>"']/g, char => htmlEscapeMap[char] || char);
+  return String(text).replace(/[&<>"']/g, char => htmlEscapeMap[char] || char);
 }
 
-/**
- * Generate a PDF-ready HTML report
- */
-export function generateReportHtml(report: ScanReport): string {
-  const timestamp = new Date(report.meta.timestamp * 1000).toISOString();
+export const printHeaders = {
+  'Cache-Control': 'private, no-store',
+  'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Robots-Tag': 'noindex, nofollow'
+};
+
+/** Render only the current report. Neither the filename nor the document includes its access ID. */
+export function createPrintDocument(report: ScanReport) {
+  const nonce = crypto.randomUUID().replaceAll('-', '');
+  const policy = `default-src 'none'; base-uri 'none'; form-action 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'`;
+  const html = renderHtml(report, nonce, policy);
+  return { html, policy };
+}
+
+export function printResponse(report: ScanReport) {
+  const { html, policy } = createPrintDocument(report);
+  return new Response(html, {
+    headers: {
+      ...printHeaders,
+      'Content-Security-Policy': policy + "; frame-ancestors 'none'",
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Disposition': 'inline; filename="browserscan-report.html"'
+    }
+  });
+}
+
+function renderHtml(report: ScanReport, nonce: string, policy: string): string {
   const dateFormatted = new Date(report.meta.timestamp * 1000).toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'long',
@@ -43,7 +58,9 @@ export function generateReportHtml(report: ScanReport): string {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BrowserScan Report - ${report.meta.scan_id}</title>
+  <meta http-equiv="Content-Security-Policy" content="${policy}">
+  <meta name="referrer" content="no-referrer">
+  <title>BrowserScan Report</title>
   <style>
     @page {
       size: A4;
@@ -94,13 +111,6 @@ export function generateReportHtml(report: ScanReport): string {
       text-align: right;
       font-size: 11px;
       color: #71717a;
-    }
-    .meta-id {
-      font-family: 'SF Mono', Monaco, 'Consolas', monospace;
-      font-size: 12px;
-      font-weight: 600;
-      color: #09090b;
-      margin-bottom: 2px;
     }
     .score-section {
       display: flex;
@@ -363,15 +373,14 @@ export function generateReportHtml(report: ScanReport): string {
         <span class="report-badge">Trust Score Report</span>
       </div>
       <div class="meta">
-        <div class="meta-id">ID: ${escapeHtml(report.meta.scan_id.slice(0, 12))}</div>
         ${dateFormatted}
       </div>
     </div>
 
     <div class="score-section">
       <div class="score-circle">
-        <div class="score-value">${report.score.total}</div>
-        <div class="score-label">Grade ${report.score.grade}</div>
+        <div class="score-value">${escapeHtml(report.score.total)}</div>
+        <div class="score-label">Grade ${escapeHtml(report.score.grade)}</div>
       </div>
       <div class="score-details">
         <h2>Browser Trust Score Analysis</h2>
@@ -444,7 +453,7 @@ export function generateReportHtml(report: ScanReport): string {
           <div class="data-label">Fraud Score</div>
           <div class="data-value">
             <span class="status-badge ${report.network.risk.fraud_score > 75 ? 'status-badge-fail' : report.network.risk.fraud_score > 50 ? 'status-badge-warn' : 'status-badge-pass'}">
-              ${report.network.risk.fraud_score}/100
+              ${escapeHtml(report.network.risk.fraud_score)}/100
             </span>
           </div>
         </div>
@@ -517,7 +526,7 @@ export function generateReportHtml(report: ScanReport): string {
         </div>
         <div class="data-item">
           <div class="data-label">CPU / Memory</div>
-          <div class="data-value">${report.fingerprint.hardware.concurrency} cores / ${report.fingerprint.hardware.memory} GB</div>
+          <div class="data-value">${escapeHtml(report.fingerprint.hardware.concurrency)} cores / ${escapeHtml(report.fingerprint.hardware.memory)} GB</div>
         </div>
       </div>
     </div>
@@ -547,7 +556,7 @@ export function generateReportHtml(report: ScanReport): string {
           <div class="data-label">OS Check</div>
           <div class="data-value">
             <span class="status-badge status-badge-${report.consistency.os_check.status === 'PASS' ? 'pass' : report.consistency.os_check.status === 'FAIL' ? 'fail' : 'warn'}">
-              ${report.consistency.os_check.status}
+              ${escapeHtml(report.consistency.os_check.status)}
             </span>
           </div>
         </div>
@@ -555,7 +564,7 @@ export function generateReportHtml(report: ScanReport): string {
           <div class="data-label">Timezone Check</div>
           <div class="data-value">
             <span class="status-badge status-badge-${report.consistency.timezone_check.status === 'PASS' ? 'pass' : report.consistency.timezone_check.status === 'FAIL' ? 'fail' : 'warn'}">
-              ${report.consistency.timezone_check.status}
+              ${escapeHtml(report.consistency.timezone_check.status)}
             </span>
           </div>
         </div>
@@ -563,7 +572,7 @@ export function generateReportHtml(report: ScanReport): string {
           <div class="data-label">Language Check</div>
           <div class="data-value">
             <span class="status-badge status-badge-${report.consistency.language_check.status === 'PASS' ? 'pass' : report.consistency.language_check.status === 'FAIL' ? 'fail' : 'warn'}">
-              ${report.consistency.language_check.status}
+              ${escapeHtml(report.consistency.language_check.status)}
             </span>
           </div>
         </div>
@@ -576,7 +585,7 @@ export function generateReportHtml(report: ScanReport): string {
       ${report.score.deductions.map(d => `
         <div class="deduction-item">
           <span class="deduction-desc">${escapeHtml(d.desc)}</span>
-          <span class="deduction-score">${d.score}</span>
+          <span class="deduction-score">${escapeHtml(d.score)}</span>
         </div>
       `).join('')}
     </div>
@@ -584,9 +593,7 @@ export function generateReportHtml(report: ScanReport): string {
     <div class="summary-box">
       <div class="summary-title">Analysis Summary</div>
       <div class="summary-text">
-        No significant issues were detected during this scan. The browser configuration appears
-        consistent and trustworthy. This indicates a genuine user environment with no detected
-        attempts at fingerprint manipulation or anonymization.
+        No score deductions were recorded. The score does not establish anonymity or identity.
       </div>
     </div>
     `}
@@ -595,15 +602,15 @@ export function generateReportHtml(report: ScanReport): string {
       <div class="footer-logo">Browser<span>Scan</span></div>
       <div class="footer-url">browserscan.org</div>
       <div class="footer-text">
-        This report certifies the browser fingerprint analysis performed on ${dateFormatted}.<br>
-        Report ID: ${escapeHtml(report.meta.scan_id)} | Version: ${escapeHtml(report.meta.version)}
+        Browser fingerprint analysis from ${dateFormatted}. Version ${escapeHtml(report.meta.version)}
       </div>
     </div>
   </div>
 
-  <button class="print-button no-print" onclick="window.print()">
-    Save as PDF
-  </button>
+  <button type="button" class="print-button no-print" id="save-pdf">Save as PDF</button>
+  <script nonce="${nonce}">
+    document.getElementById('save-pdf').addEventListener('click', () => window.print());
+  </script>
 </body>
 </html>`;
 }
@@ -622,12 +629,4 @@ function getGradeColorLight(grade: string): string {
   if (grade.startsWith('C')) return '#fffbeb';
   if (grade.startsWith('D')) return '#fff7ed';
   return '#fef2f2';
-}
-
-/**
- * Generate PDF filename
- */
-export function generatePdfFilename(scanId: string): string {
-  const date = new Date().toISOString().split('T')[0];
-  return `browserscan-report-${scanId.slice(0, 8)}-${date}.pdf`;
 }

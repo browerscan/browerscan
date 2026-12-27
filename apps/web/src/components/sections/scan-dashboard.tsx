@@ -106,10 +106,9 @@ export function ScanDashboard() {
           <NetworkProtocols report={report} />
 
           <ActionPanel
-            scanId={report.meta.scan_id}
+            report={report}
             onRescan={online ? rescan : undefined}
             isScanning={isScanning}
-            serverMeta={report.meta.server}
           />
 
           <div className="col-span-1 md:col-span-2">

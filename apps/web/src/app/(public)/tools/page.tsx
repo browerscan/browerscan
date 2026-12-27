@@ -323,8 +323,8 @@ export default function ToolsIndexPage() {
             Privacy and Data Handling
           </h2>
           <p className="text-sm leading-relaxed text-zinc-400">
-            IP lookups can be cached. A live scan saves your IP and browser signals, and a printable
-            copy may be stored separately. Automatic deletion is unconfirmed.
+            IP lookups can be cached. A live scan saves your IP and browser signals.
+            Printing uses the report in this tab. Automatic deletion of server records is unconfirmed.
           </p>
           <p className="text-sm leading-relaxed text-zinc-400">
             If you have questions about our data practices, read our privacy policy or contact us

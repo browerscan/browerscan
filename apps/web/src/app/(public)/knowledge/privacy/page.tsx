@@ -53,8 +53,10 @@ export default function PrivacyPage() {
           address identified as a WebRTC leak. FingerprintJS also computes a visitor ID locally.
         </p>
         <p>
-          Opening a printable report can save a separate HTML copy in Cloudflare R2.
-          Automatic removal of these copies is unconfirmed. Files you download stay on your device.
+          The dashboard and PDF tool prepare a print view in your browser from the current scan.
+          They do not fetch the report again or save a new server copy. Older print links read
+          the saved scan on demand. Earlier versions saved separate HTML copies in Cloudflare R2.
+          Removal of those copies is unconfirmed. Files you save stay on your device.
         </p>
       </section>
       <section className="space-y-3">

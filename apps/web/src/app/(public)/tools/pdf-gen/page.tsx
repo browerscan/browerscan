@@ -2,6 +2,7 @@
 
 import { motion } from 'framer-motion';
 import Link from 'next/link';
+import { PrintReportButton } from '@/components/sections/print-report-button';
 import { useLiveReport } from '@/lib/use-live-report';
 
 export default function PdfGenPage() {
@@ -42,7 +43,6 @@ export default function PdfGenPage() {
           <div className="flex items-start justify-between">
             <div>
               <p className="text-xs text-zinc-500">Current Scan Report</p>
-              <p className="mt-1 font-mono text-sm text-zinc-300">#{report.meta.scan_id.slice(0, 12)}</p>
             </div>
             <div className="text-right">
               <p className="text-4xl font-bold text-zinc-100">{report.score.total}</p>
@@ -74,19 +74,19 @@ export default function PdfGenPage() {
             </div>
           </div>
 
-          <form action={`/api/scan/${encodeURIComponent(report.meta.scan_id)}/pdf`} method="get" target="_blank" rel="noopener noreferrer" className="mt-6 space-y-3">
+          <div className="mt-6 space-y-3">
             <p id="print-note" className="text-sm text-zinc-300">
-              Opens in a new tab. The printable copy includes your IP address, fingerprint and report ID.
-              A separate server copy may be kept.
+              This tab prepares the print view locally. It includes your IP address and browser
+              fingerprint. Keep the file private.
             </p>
-            <button
-              type="submit"
-              aria-describedby="print-note"
+            <PrintReportButton
+              report={report}
+              describedBy="print-note"
               className="min-h-11 rounded-xl border border-sky-500/40 bg-sky-500/10 px-5 py-3 text-sm font-medium text-sky-300 hover:bg-sky-500/20"
             >
               Generate PDF Report
-            </button>
-          </form>
+            </PrintReportButton>
+          </div>
         </motion.div>
       )}
 
@@ -306,9 +306,9 @@ export default function PdfGenPage() {
             Data Privacy and Reports
           </h2>
           <p className="text-sm leading-relaxed text-zinc-400">
-            BrowserScan prepares a printable page from your saved report. Your browser saves the PDF
-            on your device. A separate copy of the printable page may remain on the server.
-            Automatic deletion is unconfirmed. <Link href="/knowledge/privacy" className="underline">Read about report access</Link>.
+            Your browser creates the print view from the report already open in this tab.
+            Printing does not upload a new copy. The original scan and older print copies may
+            remain on the server. Automatic deletion is unconfirmed. <Link href="/knowledge/privacy" className="underline">Read about report access</Link>.
           </p>
           <p className="text-sm leading-relaxed text-zinc-400">
             Be mindful of who you share reports with. They contain detailed information about your

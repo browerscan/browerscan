@@ -3,28 +3,22 @@
 import { ScanNotice } from '@/components/sections/scan-notice';
 import Link from 'next/link';
 import { Card, CardTitle } from '@/components/ui/card';
-import type { ScanMeta } from '@browserscan/types';
+import { PrintReportButton } from './print-report-button';
+import type { ScanReport } from '@browserscan/types';
 
 interface ActionPanelProps {
-  scanId?: string;
+  report: ScanReport;
   onRescan?: () => void;
   isScanning?: boolean;
-  serverMeta?: ScanMeta['server'];
 }
 
-export function ActionPanel({ scanId, onRescan, isScanning, serverMeta }: ActionPanelProps) {
+export function ActionPanel({ report, onRescan, isScanning }: ActionPanelProps) {
+  const { scan_id: scanId, server: serverMeta } = report.meta;
   const isDemo = !scanId || scanId === 'demo-scan-id';
   const handleRescan = () => {
     if (onRescan && !isScanning) {
       onRescan();
     }
-  };
-
-  const handleExportPdf = async () => {
-    if (isDemo) return;
-
-    // Open PDF report in new tab
-    window.open(`/api/scan/${scanId}/pdf`, '_blank');
   };
 
   const handleShare = async () => {
@@ -88,15 +82,13 @@ export function ActionPanel({ scanId, onRescan, isScanning, serverMeta }: Action
       )}
       <div className="mt-4 space-y-3">
         {/* Export PDF */}
-        <button
-          type="button"
-          onClick={handleExportPdf}
-          disabled={isDemo}
+        <PrintReportButton
+          report={report}
           className="flex w-full items-center justify-between rounded-xl border border-white/5 px-4 py-3 text-sm text-zinc-200 transition hover:border-emerald-500/40 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-900"
         >
           Export PDF
           <span className="text-emerald-400" aria-hidden="true">→</span>
-        </button>
+        </PrintReportButton>
 
         {/* Share Link */}
         <button
