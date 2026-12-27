@@ -90,35 +90,17 @@ describe('Worker: Health & Status', () => {
 });
 
 describe('Worker: Latest Scan (per-visitor scoping)', () => {
-  const reportBlob = JSON.stringify({ meta: { scan_id: 'scan-123' }, score: { total: 50, grade: 'C' } });
-
-  it('404s when the client IP is unknown (no cf-connecting-ip)', async () => {
-    const env = createEnv();
-    const response = await app.request('/api/scan/latest', {}, env);
+  it.each([
+    ['unknown', {}],
+    ['shared', { 'cf-connecting-ip': '192.0.2.8' }]
+  ] as const)('returns the private 404 for address scope %s without any bindings', async (_, headers) => {
+    // Supply no DB or providers. Any attempted database query would fail this request.
+    const response = await app.request('/api/scan/latest', { headers }, { ENVIRONMENT: 'test' });
     expect(response.status).toBe(404);
-  });
-
-  it('returns only the requesting IP\'s latest scan and marks it private', async () => {
-    let boundIp: unknown;
-    const statement = {
-      first: async () => ({ report_blob: reportBlob }),
-      all: async () => ({ results: [] }),
-      bind: (...args: unknown[]) => { boundIp = args[0]; return statement; },
-      run: async () => ({ success: true })
-    };
-    const env = createEnv({
-      DB: { prepare: () => statement } as unknown as D1Database
-    } as Partial<Env>);
-
-    const response = await app.request('/api/scan/latest', {
-      headers: { 'cf-connecting-ip': '203.0.113.9' }
-    }, env);
-
-    expect(response.status).toBe(200);
-    expect(boundIp).toBe('203.0.113.9');
+    expect(await response.json()).toEqual({ status: 'error', message: 'Latest scan not found' });
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
-    const payload = await response.json() as { data: { meta: { scan_id: string } } };
-    expect(payload.data.meta.scan_id).toBe('scan-123');
+    expect(response.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
+    expect(response.headers.get('Referrer-Policy')).toBe('no-referrer');
   });
 });
 

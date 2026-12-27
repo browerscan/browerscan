@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import type { ScanReport } from '@browserscan/types';
 import { printHeaders, printResponse } from '@browserscan/ui';
+import { isReportId } from '@/lib/report-link';
 import { WORKER_ORIGIN, HAS_WORKER_ORIGIN } from '@/lib/env.server';
 
 function unavailable(status: number) {
@@ -14,7 +15,7 @@ function unavailable(status: number) {
 
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  if (!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id)) return unavailable(404);
+  if (!isReportId(id)) return unavailable(404);
   if (!HAS_WORKER_ORIGIN) return unavailable(503);
 
   try {

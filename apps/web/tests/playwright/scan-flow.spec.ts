@@ -151,3 +151,59 @@ test.describe('Accessibility in Scan Flow', () => {
     await expect(main).toBeFocused();
   });
 });
+
+test.describe('Saved report privacy', () => {
+  test('the legacy route declines address-only recovery without a configured upstream', async ({ request }) => {
+    const latest = await request.get('/api/scan/latest');
+    expect(latest.status()).toBe(404);
+    expect(await latest.json()).toEqual({ status: 'error', message: 'Latest scan not found' });
+    const invalid = await request.get('/api/scan/not-an-id');
+    expect(invalid.status()).toBe(404);
+    for (const response of [latest, invalid]) {
+      expect(response.headers()['cache-control']).toContain('private');
+      expect(response.headers()['cache-control']).toContain('no-store');
+      expect(response.headers()['x-robots-tag']).toContain('noindex');
+      expect(response.headers()['referrer-policy']).toBe('no-referrer');
+    }
+  });
+
+  test('an exact link requires a deliberate action and never loads data on arrival', async ({ page }) => {
+    const id = crypto.randomUUID();
+    const calls: string[] = [];
+    page.on('request', r => {
+      if (new URL(r.url()).pathname.startsWith('/api/')) calls.push(r.method());
+    });
+    const response = await page.goto('/report?id=' + id);
+    expect(response!.headers()['cache-control']).toContain('private');
+    expect(response!.headers()['cache-control']).toContain('no-store');
+    expect(response!.headers()['referrer-policy']).toBe('no-referrer');
+    expect(response!.headers()['x-robots-tag']).toContain('noindex');
+    expect((await response!.text()).includes(id)).toBe(false);
+    const saved = page.getByRole('main').getByRole('link', { name: 'Open saved report in a new tab' });
+    await expect(saved).toBeVisible();
+    expect((await saved.getAttribute('href')) === '/api/scan/' + id + '/pdf').toBe(true);
+    await expect(saved).toHaveAttribute('referrerpolicy', 'no-referrer');
+    await expect(saved).toHaveAttribute('rel', /noreferrer/);
+    await expect(page.getByText(/Only open it with permission/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Deep Detection Report' })).toHaveCount(0);
+    await page.getByRole('link', { name: 'Use this tab’s report' }).click();
+    await expect(page).toHaveURL(/\/report$/);
+    await expect(page.getByRole('heading', { name: 'Looking for a saved report?' })).toBeVisible();
+    expect(calls).toEqual([]);
+  });
+
+  test('invalid, ambiguous and demo links do not fall back to a different report', async ({ page }) => {
+    const calls: string[] = [];
+    page.on('request', r => {
+      if (new URL(r.url()).pathname.startsWith('/api/')) calls.push(r.method());
+    });
+    for (const query of ['id=invalid', 'id=', 'id=demo-scan-id', 'id=' + crypto.randomUUID() + '&id=second']) {
+      await page.goto('/report?' + query);
+      await expect(page.getByRole('heading', { name: 'Invalid report link' })).toBeVisible();
+      await expect(page.getByRole('main').getByRole('alert')).toContainText('No report was requested.');
+      await expect(page.locator('main a[href*="/api/scan/"]')).toHaveCount(0);
+      await expect(page.getByRole('region', { name: 'Trust score visualization' })).toHaveCount(0);
+    }
+    expect(calls).toEqual([]);
+  });
+});

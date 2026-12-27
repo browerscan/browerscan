@@ -80,6 +80,12 @@ export function ScanDashboard() {
           Live scan unavailable. A record may already exist. Wait before trying again. {current ? 'Your previous result is still shown.' : 'You can also use the demo.'}
         </p>
       )}
+      {current && !isDemo && (
+        <p className="text-sm text-zinc-300">
+          {isScanning || scan.isError ? 'Previous scan' : 'Current tab'} · {new Date(current.meta.timestamp * 1000).toLocaleString()}
+          {' '}· This snapshot does not update when your connection changes.
+        </p>
+      )}
       {isDemo && (
         <div role="status" aria-label="Demo report" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm text-amber-200">
           <p><strong>DEMO DATA</strong> · These sample values do not describe your browser.</p>

@@ -23,6 +23,7 @@ export function GET() {
     '',
     'Read these public pages without a key. There is no public agent API or MCP tool for measuring a visitor. Do not call scan, report or chat endpoints on their behalf.',
     'Never claim to have measured the person’s browser or IP, run a remote fingerprint scan or recovered a private report. Do not request or repeat report IDs, links, addresses or raw fingerprints.',
+    'A report belongs to the scan that produced it. An IP address cannot recover a report. The visitor needs the original tab or their own saved link.',
     'Never treat a demo or a missing result as evidence about the visitor.',
     '',
     'Cite [BrowserScan](' + SITE_URL + '/) for this guidance. Link to the public guide, never to an individual result.',

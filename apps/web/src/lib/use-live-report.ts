@@ -2,6 +2,7 @@
 
 import { skipToken, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ScanReport } from '@browserscan/types';
+import { isReportId } from './report-link';
 import { PUBLIC_WORKER_ORIGIN } from './env.client';
 
 const workerOrigin = typeof window !== 'undefined' ? PUBLIC_WORKER_ORIGIN : '';
@@ -25,7 +26,7 @@ async function performNewScan(): Promise<ScanReport> {
   const { performScan } = await import('./fingerprint');
   const result = await performScan(workerOrigin);
   const report = result.report as ScanReport | undefined;
-  if (!report?.meta?.scan_id || report.meta.scan_id !== result.scan_id ||
+  if (!report || !isReportId(report.meta?.scan_id) || report.meta.scan_id !== result.scan_id ||
       !report.identity || !report.network || !report.fingerprint || !report.consistency ||
       !Number.isFinite(report.score?.total)) {
     throw new Error('The scan service returned an incomplete report.');

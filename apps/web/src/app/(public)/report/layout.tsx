@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
+import { ReportLinkView } from '@/components/sections/report-link-view';
 
 export const metadata = { robots: { index: false, follow: false } };
 
@@ -11,7 +12,7 @@ const sections = [
 ];
 
 export default function ReportLayout({ children }: { children: ReactNode }) {
-  return (
+  const sectionsView = (
     <div className="mx-auto flex w-full max-w-7xl gap-6 px-4 py-10">
       <aside className="sticky top-28 hidden h-fit min-w-48 flex-col gap-2 rounded-2xl border border-zinc-800/80 bg-black/40 p-4 md:flex">
         <p className="text-xs uppercase tracking-[0.4em] text-zinc-500">Deep Dive</p>
@@ -21,7 +22,12 @@ export default function ReportLayout({ children }: { children: ReactNode }) {
           </Link>
         ))}
       </aside>
-      <div className="flex-1 space-y-6">{children}</div>
+      <div className="min-w-0 flex-1 space-y-6">{children}</div>
     </div>
+  );
+  return (
+    <Suspense fallback={sectionsView}>
+      <ReportLinkView>{sectionsView}</ReportLinkView>
+    </Suspense>
   );
 }

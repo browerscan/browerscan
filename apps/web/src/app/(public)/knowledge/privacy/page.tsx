@@ -27,8 +27,17 @@ export default function PrivacyPage() {
         <h2 className="text-xl font-semibold text-zinc-100">Who can read a report?</h2>
         <p>
           Anyone with the report ID can read the full report without signing in. Treat links,
-          printouts and screenshots containing the ID as private. Someone using the same public IP,
-          including a shared office network or VPN exit, may still access the latest report through the existing IP-based lookup.
+          printouts and screenshots containing the ID as private. A link holder can read the saved
+          snapshot but cannot use it to prove ownership or authorize deletion.
+        </p>
+        <p>
+          Use your original tab or your own saved link. The latest-report address no longer returns
+          a report by IP. A shared network, office or VPN can put several people behind one address.
+          Opening a saved link shows a choice before loading the report. It does not replace this tab’s result.
+        </p>
+        <p>
+          Review the access warning before sharing. Cancelling the share sheet does not copy a link.
+          Closing the tab can remove your local view, but it cannot revoke a link someone already has.
         </p>
         <p>
           For privacy questions, <a className="underline" href="mailto:Privacy@BrowserScan.org">contact BrowserScan</a>.

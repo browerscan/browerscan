@@ -14,7 +14,7 @@ already exists in production D1, a redesign rather than a destructive migration.
   - `GET  /api/scan/:id`, `GET /api/scan/latest`
   - `POST /api/scan/:id/pdf`
   - `POST /api/tools/ip-lookup`, `/api/tools/port-scan`, `/api/tools/leak-test`, `/api/tools/webrtc-check`, `/api/tools/turnstile-verify`
-  - `POST /api/simulation/recaptcha`, `/api/simulation/behavior`, `GET /api/simulation/behavior/history`
+  - Under `/api/simulation`, retain `POST /recaptcha`, `POST /behavior` and `GET /behavior/history`.
   - `POST /api/ai/chat`, `GET /api/health`
 
 Renaming or deleting any of these is a breaking change. Keep the path and change
@@ -32,7 +32,7 @@ behavior behind it instead.
 
 ## Stored data shape / IDs (D1 holds production data)
 
-- `scans.id` is a client-generated UUID and is the public report identifier.
+- `scans.id` is a Worker-generated UUID and is the public report identifier.
 - `scans.report_blob` is a JSON string of `ScanReport`. Readers must tolerate
   older blobs missing newer optional fields.
 - Table columns in `drizzle/schema.sql` are additive-only in practice: new
@@ -42,14 +42,22 @@ behavior behind it instead.
 
 ## Public read path (privacy-critical)
 
-- `GET /api/scan/:id` and `GET /api/scan/latest` are unauthenticated public
-  reads that return a full `ScanReport` including the scanned client's IP,
-  geolocation and fingerprint.
-- `:id` is keyed by an unguessable UUID; `latest` MUST be scoped to the
-  requesting client so it never returns another visitor's report.
-- Because these responses contain per-visitor PII, they must not be stored in
-  shared/edge caches: use `Cache-Control: private` (and `no-store` for
-  `latest`). Do not re-introduce `public`/`s-maxage` on these routes.
+- Report reads are private and non-cacheable. Apply no-store and noindex to
+  the report shell, scan endpoints and print responses, including errors.
+  Report URLs must not be forwarded in referrers.
+- `GET /api/scan/:id` remains a bearer-link read of the matching complete
+  report, including IP, location and fingerprint. Possession of a link grants
+  access but cannot establish ownership or authorize deletion. The tab's
+  current result, a demo and a report opened from a link have separate scopes.
+- Decision, 2026-12-28. Preserve `GET /api/scan/latest` on both hosts with
+  its private 404 error envelope when only a network address is available.
+  No trustworthy owner proof exists on this route. Shared exits cannot safely
+  select a report, so neither handler performs an IP lookup, forwards a
+  request or falls back to another record. Current-tab access and exact-ID
+  URLs are unchanged. No migration, data removal or new credentials.
+- A missing result, empty tab or failed read does not prove expiry or deletion.
+  Do not promise revocation, ownership recovery or a retention deadline
+  without verified controls.
 
 ## Change procedure
 

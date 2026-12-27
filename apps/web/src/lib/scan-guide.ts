@@ -1,8 +1,8 @@
 export const brand = 'BrowserScan';
 export const homeTitle = 'BrowserScan — Check your browser fingerprint and trust score';
 export const overview = 'BrowserScan is an independent tool for checking browser fingerprints, network signals and WebRTC leaks.';
-export const updated = '2026-12-27';
-export const scanNotice = 'Starting a scan saves your IP address and browser fingerprint. IP lookup and WebRTC services also receive your IP. Anyone with the report ID can read the full report. People sharing your public IP may see the latest result. Automatic deletion is unconfirmed. There is no self-service deletion.';
+export const updated = '2026-12-28';
+export const scanNotice = 'Starting a scan saves your IP address and browser fingerprint. IP lookup and WebRTC services also receive your IP. Anyone with the report ID can read the full report. An IP address cannot recover a report. Automatic deletion is unconfirmed. There is no self-service deletion.';
 export const demoNotice = 'Explore an example with sample values. The demo makes no measurements, opens no saved report and creates no scan record.';
 
 export const guide = [
@@ -17,6 +17,10 @@ export const guide = [
   {
     title: 'What can an assistant do?',
     text: 'An assistant can explain the steps and what a warning means. It cannot measure your browser or IP from a conversation, run a fingerprint scan for you or retrieve a hidden report. Optional AI chat sends your question and recent messages to OpenRouter and its model provider. It does not attach your report or its ID.'
+  },
+  {
+    title: 'Where is my previous report?',
+    text: 'Use the original tab or the private link you saved. The latest-report address no longer uses a shared IP to select a scan. A link opens a separate saved result only when you choose to view it. A demo cannot recover a report.'
   },
   {
     title: 'How can I share a finding safely?',

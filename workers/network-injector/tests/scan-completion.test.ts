@@ -59,9 +59,22 @@ it('counts only the first completion and keeps replay, recovery and printing rea
     })));
     expect(responses.map(r => r.status).sort()).toEqual([200, 409]);
     // Simulate a lost success response by recovering through a fresh read.
+    // The second client shares the first client's address, but not its report link.
+    const latest = await request('latest');
+    expect(latest.status).toBe(404);
+    expect(await latest.json()).toEqual({ status: 'error', message: 'Latest scan not found' });
+    const unknown = await request(crypto.randomUUID());
+    expect(unknown.status).toBe(404);
     const saved = await request(scan_id);
+    for (const res of [start, ...responses, latest, unknown, saved]) {
+      expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+      expect(res.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
+      expect(res.headers.get('Referrer-Policy')).toBe('no-referrer');
+      expect(res.headers.get('ETag')).toBeNull();
+    }
     expect(saved.status).toBe(200);
     const snapshot = await saved.text();
+    expect(JSON.parse(snapshot).data.meta.scan_id === scan_id).toBe(true);
     expect((await request('collect', { scan_id, concurrency: 8 })).status).toBe(409);
     expect(await (await request(scan_id)).text() === snapshot).toBe(true);
     // No R2 binding is present. A required write would fail this real Worker request.

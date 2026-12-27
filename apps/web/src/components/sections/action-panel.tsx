@@ -3,6 +3,7 @@
 import { ScanNotice } from '@/components/sections/scan-notice';
 import Link from 'next/link';
 import { Card, CardTitle } from '@/components/ui/card';
+import { ReportSharing } from './report-sharing';
 import { PrintReportButton } from './print-report-button';
 import type { ScanReport } from '@browserscan/types';
 
@@ -18,35 +19,6 @@ export function ActionPanel({ report, onRescan, isScanning }: ActionPanelProps) 
   const handleRescan = () => {
     if (onRescan && !isScanning) {
       onRescan();
-    }
-  };
-
-  const handleShare = async () => {
-    if (isDemo) return;
-
-    const shareUrl = `${window.location.origin}/report?id=${scanId}`;
-
-    // Try native share API first
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: 'BrowserScan Report',
-          text: 'Check out my browser fingerprint analysis',
-          url: shareUrl
-        });
-        return;
-      } catch {
-        // Fall back to clipboard
-      }
-    }
-
-    // Copy to clipboard
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      alert('Link copied to clipboard!');
-    } catch {
-      // Manual fallback
-      prompt('Copy this link:', shareUrl);
     }
   };
 
@@ -81,25 +53,21 @@ export function ActionPanel({ report, onRescan, isScanning }: ActionPanelProps) 
         </div>
       )}
       <div className="mt-4 space-y-3">
-        {/* Export PDF */}
-        <PrintReportButton
-          report={report}
-          className="flex w-full items-center justify-between rounded-xl border border-white/5 px-4 py-3 text-sm text-zinc-200 transition hover:border-emerald-500/40 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-900"
-        >
-          Export PDF
-          <span className="text-emerald-400" aria-hidden="true">→</span>
-        </PrintReportButton>
+        {isScanning ? (
+          <p role="status" className="text-sm text-amber-200">The previous result is still visible. Wait for the new scan before sharing or printing.</p>
+        ) : (
+          <>
+            <PrintReportButton
+              report={report}
+              className="flex w-full items-center justify-between rounded-xl border border-white/5 px-4 py-3 text-sm text-zinc-200 transition hover:border-emerald-500/40 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-900"
+            >
+              Export PDF
+              <span className="text-emerald-400" aria-hidden="true">→</span>
+            </PrintReportButton>
 
-        {/* Share Link */}
-        <button
-          type="button"
-          onClick={handleShare}
-          disabled={isDemo}
-          className="flex w-full items-center justify-between rounded-xl border border-white/5 px-4 py-3 text-sm text-zinc-200 transition hover:border-sky-500/40 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-900"
-        >
-          Share Link
-          <span className="text-sky-400" aria-hidden="true">→</span>
-        </button>
+            <ReportSharing key={scanId} scanId={scanId} timestamp={report.meta.timestamp} />
+          </>
+        )}
 
         {isDemo && <p className="text-sm text-amber-200">This is a sample. Start Scan measures this browser and saves a new report.</p>}
         <ScanNotice />

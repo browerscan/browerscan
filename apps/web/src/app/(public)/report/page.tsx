@@ -46,8 +46,8 @@ export default function ReportIndexPage() {
         <p className="mt-4 text-xs uppercase tracking-[0.4em] text-zinc-500">BrowserScan Analysis</p>
         <h1 className="text-3xl font-semibold text-zinc-50">Deep Detection Report</h1>
         <p className="mt-2 text-sm text-zinc-400">
-          Navigate through forensic evidence layers supporting your browser trust score.
-          Each section reveals different detection signals used in fingerprint analysis.
+          These sections show the live scan completed in this tab. A demo is only an example.
+          Reloading or switching tabs may leave these sections empty. That does not mean the server copy was deleted.
         </p>
       </div>
 
@@ -70,6 +70,18 @@ export default function ReportIndexPage() {
           </Link>
         ))}
       </div>
+
+      <section className="space-y-3 rounded-2xl border border-zinc-800 p-5 text-sm text-zinc-300">
+        <h2 className="text-lg font-semibold text-zinc-100">Looking for a saved report?</h2>
+        <p>
+          Use the original report link if you have permission. BrowserScan cannot recover a report
+          from an IP address. Starting a new scan creates a separate record.
+        </p>
+        <p>
+          Anyone with the link can read the full report. You cannot revoke it or delete the server
+          copy here. <Link className="text-emerald-300 underline" href="/knowledge/privacy">Read about report access</Link>
+        </p>
+      </section>
 
       {/* Analysis Overview */}
       <div className="rounded-2xl border border-zinc-800/80 bg-black/40 p-6">

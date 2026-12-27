@@ -11,7 +11,7 @@ import {
   buildProtocolFingerprints,
   generateScanId
 } from './services/fingerprint';
-import { printHeaders, printResponse } from '@browserscan/ui';
+import { printHeaders as reportHeaders, printResponse } from '@browserscan/ui';
 import {
   analyzeBehavior,
   hashIp,
@@ -104,6 +104,12 @@ app.get('/api/health', (c) => {
 // Scan Endpoints
 // ============================================
 
+// Apply to success and error responses, including requests rejected before the handler.
+app.use('/api/scan/*', async (c, next) => {
+  for (const [key, value] of Object.entries(reportHeaders)) c.header(key, value);
+  await next();
+});
+
 /**
  * Start a new scan - creates initial record and returns scan_id
  */
@@ -135,8 +141,7 @@ app.post('/api/scan/start', scanRateLimit, async (c) => {
         }
       }
     });
-  } catch (error) {
-    console.error('scan/start error:', error);
+  } catch {
     return c.json({ status: 'error', message: 'Failed to start scan' }, 500);
   }
 });
@@ -279,41 +284,14 @@ app.post('/api/scan/collect', scanRateLimit, validateBody(ClientFingerprintSchem
     }
 
     return c.json({ status: 'ok', data: report });
-  } catch (error) {
-    console.error('scan/collect error:', error);
+  } catch {
     return c.json({ status: 'error', message: 'Failed to process scan' }, 500);
   }
 });
 
-/**
- * Get latest scan (for dashboard) — must be registered BEFORE `/:id`,
- * otherwise Hono matches "latest" as an :id and this route is dead.
- */
-app.get('/api/scan/latest', async (c) => {
-  try {
-    // Scope "latest" to the requesting client so a visitor can never receive
-    // another visitor's report. See docs/ENDGAME.md (public read path).
-    const clientIp = extractCloudflareData(c.req.raw).ip;
-    if (!clientIp || clientIp === '0.0.0.0') {
-      return c.json({ status: 'error', message: 'Latest scan not found' }, 404);
-    }
-
-    const row = await c.env.DB.prepare(
-      'SELECT report_blob FROM scans WHERE report_blob IS NOT NULL AND ip_address = ?1 ORDER BY created_at DESC LIMIT 1'
-    ).bind(clientIp).first<{ report_blob?: string }>();
-
-    if (row?.report_blob) {
-      const report = JSON.parse(row.report_blob) as ScanReport;
-      // Per-visitor PII: must not be stored in shared/edge caches.
-      c.header('Cache-Control', 'private, no-store');
-      return c.json({ status: 'ok', data: report });
-    }
-
-    return c.json({ status: 'error', message: 'Latest scan not found' }, 404);
-  } catch (error) {
-    console.error('scan/latest error:', error);
-    return c.json({ status: 'error', message: 'Failed to fetch latest scan' }, 500);
-  }
+// Keep this before /:id. A network address cannot prove ownership of a report.
+app.get('/api/scan/latest', (c) => {
+  return c.json({ status: 'error', message: 'Latest scan not found' }, 404);
 });
 
 /**
@@ -332,9 +310,9 @@ app.get('/api/scan/:id', async (c) => {
     }
 
     const report = JSON.parse(row.report_blob) as ScanReport;
-    // Report contains per-visitor PII; keep it out of shared/edge caches.
-    c.header('Cache-Control', 'private, max-age=30');
-    c.header('ETag', scanId);
+    if (report.meta?.scan_id !== scanId) {
+      return c.json({ status: 'error', message: 'Scan not found' }, 404);
+    }
     return c.json({ status: 'ok', data: report });
   } catch {
     return c.json({ status: 'error', message: 'Failed to fetch scan' }, 500);
@@ -345,7 +323,6 @@ app.get('/api/scan/:id', async (c) => {
  * Generate PDF report
  */
 app.post('/api/scan/:id/pdf', async (c) => {
-  for (const [name, value] of Object.entries(printHeaders)) c.header(name, value);
   try {
     const scanId = c.req.param('id');
     const row = await c.env.DB.prepare(

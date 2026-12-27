@@ -285,19 +285,13 @@ export default function KnowledgeIndexPage() {
             Our Commitment to Your Privacy
           </h2>
           <p className="text-sm leading-relaxed text-zinc-400">
-            We built BrowserScan to help you understand tracking, not to participate in it.
-            Most of our analysis runs directly in your browser. When we need to make server-side
-            requests (like IP intelligence lookups), we do not log your queries long-term.
-            We do not sell data. We do not build profiles. We do not track you across sessions.
-            Our revenue comes from people who find value in understanding their digital footprint,
-            not from monetizing your data.
+            A live scan saves your IP and browser signals. Use the original tab or a saved link
+            to view a result. Your IP address cannot recover it. Anyone with a report link can
+            read its contents, so keep the link private.
           </p>
           <p className="text-sm leading-relaxed text-zinc-400">
-            Our privacy policy is written in plain language, not legal jargon. We tell you
-            exactly what we collect, why we collect it, and how long we keep it. If you have
-            questions, you can reach us at Privacy@BrowserScan.org. We believe transparency
-            builds trust, and in a world where 37% of internet traffic is malicious bots,
-            trust is the most valuable currency.
+            Automatic deletion is unconfirmed. The <Link href="/knowledge/privacy" className="underline">privacy guide</Link> explains
+            what is saved and how to ask questions without sharing a report ID.
           </p>
         </div>
 

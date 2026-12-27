@@ -57,7 +57,7 @@ export default function HomePage() {
         </div>
         <p className="mt-6 flex flex-wrap gap-4 text-sm text-zinc-400">
           <Link className="underline" href="/knowledge/privacy">Privacy and report access</Link>
-          <span>Guide updated <time dateTime={updated}>27 December 2026</time></span>
+          <span>Guide updated <time dateTime={updated}>28 December 2026</time></span>
         </p>
       </section>
     </div>
