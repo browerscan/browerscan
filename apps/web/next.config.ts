@@ -1,9 +1,16 @@
 import type { NextConfig } from "next";
 
+// These pages are prerendered at build time. Bound HTTP freshness without enabling ISR.
+const guidancePaths = ['/tools/pdf-gen', '/knowledge/privacy', '/llms.txt', '/index.md'];
+
 const nextConfig: NextConfig = {
 	// Security headers
 	async headers() {
 		return [
+			...guidancePaths.map(source => ({
+				source,
+				headers: [{ key: 'Cache-Control', value: 'public, max-age=300, must-revalidate' }]
+			})),
 			{
 				source: '/(.*)',
 				headers: [

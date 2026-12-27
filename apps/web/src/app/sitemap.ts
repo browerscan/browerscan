@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { printGuideUpdated } from '@/lib/print-guide';
 import { updated } from '@/lib/scan-guide';
 import { SITE_URL } from '@/lib/env.server';
 
@@ -36,7 +37,7 @@ const routes: RouteConfig[] = [
 export default function sitemap(): MetadataRoute.Sitemap {
   return routes.map((route) => ({
     url: `${baseUrl}${route.path}`,
-    lastModified: route.path === '/' || route.path === '/knowledge/privacy' ? updated : undefined,
+    lastModified: route.path === '/' ? updated : route.path === '/knowledge/privacy' ? printGuideUpdated : undefined,
     changeFrequency: route.changeFrequency,
     priority: route.priority,
   }));

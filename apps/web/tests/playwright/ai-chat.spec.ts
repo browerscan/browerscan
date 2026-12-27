@@ -223,3 +223,73 @@ test('discovery and first render agree on identity, privacy and canonical URLs',
   await expect(page.getByRole('status', { name: 'No scan data' })).toBeVisible();
   expect(reads).toEqual([]);
 });
+
+test('public print guidance agrees before JavaScript and distinguishes saving from deletion', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  const requests: string[] = [];
+  page.on('request', r => {
+    if (new URL(r.url()).pathname.startsWith('/api/')) requests.push(r.method());
+  });
+  try {
+    const facts = [
+      'Only a completed live scan can be printed.', 'A demo cannot be exported.',
+      'same tab and browser session', 'No live report in this tab', 'Review scan options',
+      'Generate PDF Report', 'Save as PDF', 'print view in your browser',
+      'do not fetch the report again, upload it or save a new server copy',
+      'The original live scan is saved on the server.', 'Removal of those copies is unconfirmed.',
+      'Automatic deletion is unconfirmed.', 'Keep the file private.'
+    ];
+    for (const path of ['/tools/pdf-gen', '/knowledge/privacy']) {
+      const response = await page.goto(path);
+      expect(response!.status()).toBe(200);
+      const main = page.getByRole('main');
+      for (const fact of facts) await expect(main).toContainText(fact);
+      await expect(main).not.toContainText(/30 days|deleted automatically|automatically deleted/i);
+      await expect(main.getByRole('link', { name: 'Review scan options', exact: true })).toHaveAttribute('href', '/');
+      await expect(main.locator('time')).toHaveAttribute('datetime', /\d{4}-\d{2}-\d{2}/);
+      expect(await main.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+    const date = await page.getByRole('main').locator('time').getAttribute('datetime');
+    for (const path of ['/index.md', '/llms.txt']) {
+      const response = await context.request.get(path);
+      expect(response.status()).toBe(200);
+      const text = await response.text();
+      expect(text).toContain('Updated ' + date);
+      for (const fact of facts) expect(text).toContain(fact);
+      expect(text).not.toMatch(/30 days|deleted automatically|automatically deleted/i);
+      for (const target of ['/', '/knowledge/privacy', '/tools/pdf-gen']) {
+        expect(text).toContain('(https://browserscan.org' + target + ')');
+      }
+    }
+    expect(requests).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test('guidance has bounded freshness without changing static asset or print caching', async ({ request }) => {
+  const results: Record<string, string> = {};
+  for (const path of ['/tools/pdf-gen', '/knowledge/privacy', '/llms.txt', '/index.md']) {
+    const response = await request.get(path);
+    expect(response.status()).toBe(200);
+    results[path] = response.headers()['cache-control'] ?? '';
+  }
+  expect(results).toEqual({
+    '/tools/pdf-gen': 'public, max-age=300, must-revalidate',
+    '/knowledge/privacy': 'public, max-age=300, must-revalidate',
+    '/llms.txt': 'public, max-age=300, must-revalidate',
+    '/index.md': 'public, max-age=300, must-revalidate'
+  });
+  const page = await request.get('/');
+  const css = (await page.text()).match(/href="(\/_next\/static\/[^"]+\.css)"/);
+  expect(css).toBeTruthy();
+  const asset = await request.get(css![1]);
+  expect(asset.status()).toBe(200);
+  expect(asset.headers()['cache-control']).toContain('immutable');
+  const print = await request.get('/api/scan/not-a-report/pdf');
+  expect(print.status()).toBe(404);
+  const directives = print.headers()['cache-control'].split(',').map(value => value.trim());
+  expect(directives).toEqual(expect.arrayContaining(['private', 'no-store']));
+  expect(directives.some(value => /^(public|s-maxage|immutable)\b/.test(value))).toBe(false);
+});

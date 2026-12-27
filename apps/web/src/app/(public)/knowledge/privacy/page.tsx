@@ -1,10 +1,11 @@
 import Link from 'next/link';
+import { printGuide, printGuideUpdated } from '@/lib/print-guide';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   alternates: { canonical: '/knowledge/privacy' },
   title: 'Scan privacy and report access',
-  description: 'What BrowserScan sends, who can read a report and what happens when you clear browser data.'
+  description: 'Live scans are saved on the server. Printing uses the report in your current tab. Automatic deletion is unconfirmed.'
 };
 
 export default function PrivacyPage() {
@@ -15,8 +16,9 @@ export default function PrivacyPage() {
           ← Back to Knowledge Base
         </Link>
         <h1 className="text-4xl font-semibold text-zinc-50">Scan privacy and report access</h1>
+        <p className="text-sm text-zinc-400">Guidance updated <time dateTime={printGuideUpdated}>{printGuideUpdated}</time></p>
+        <p className="font-medium text-zinc-100">{printGuide.deletion}</p>
         <p>
-          Open a demo instead of starting a live scan if you only want to see how a report works.
           Cloudflare hosts BrowserScan and receives your IP address, request headers and the pages
           you visit. Opening the dashboard does not request a saved report or start a scan.
         </p>
@@ -29,13 +31,21 @@ export default function PrivacyPage() {
           including a shared office network or VPN exit, may still access the latest report through the existing IP-based lookup.
         </p>
         <p>
-          Automatic deletion is unconfirmed. Reports, links and saved printouts may remain
-          available until removed. Clearing browser data does not delete server records or revoke
-          access. There is no self-service deletion.
-        </p>
-        <p>
           For privacy questions, <a className="underline" href="mailto:Privacy@BrowserScan.org">contact BrowserScan</a>.
           Leave out report IDs and links. We cannot confirm a deletion deadline.
+        </p>
+      </section>
+      <section className="space-y-3" id="printing">
+        <h2 className="text-xl font-semibold text-zinc-100">Does printing save another server copy?</h2>
+        <p>{printGuide.local}</p>
+        <p>{printGuide.original}</p>
+        <p>{printGuide.prerequisite} {printGuide.session}</p>
+        <p>{printGuide.empty}</p>
+        <p>{printGuide.save}</p>
+        <p>{printGuide.privacy}</p>
+        <p className="flex flex-wrap gap-x-5 text-emerald-300">
+          <Link className="inline-flex min-h-11 items-center underline" href="/tools/pdf-gen">PDF Report Generator</Link>
+          <Link className="inline-flex min-h-11 items-center underline" href="/">Review scan options</Link>
         </p>
       </section>
       <section className="space-y-3">
@@ -51,12 +61,6 @@ export default function PrivacyPage() {
           names, automation indicators, WebRTC address candidates and rendering, font and audio
           fingerprints. Reports include fingerprint values, available media device counts and any
           address identified as a WebRTC leak. FingerprintJS also computes a visitor ID locally.
-        </p>
-        <p>
-          The dashboard and PDF tool prepare a print view in your browser from the current scan.
-          They do not fetch the report again or save a new server copy. Older print links read
-          the saved scan on demand. Earlier versions saved separate HTML copies in Cloudflare R2.
-          Removal of those copies is unconfirmed. Files you save stay on your device.
         </p>
       </section>
       <section className="space-y-3">
