@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
+export const metadata = { robots: { index: false, follow: false } };
+
 const sections = [
   { href: '/report/network', label: 'Network' },
   { href: '/report/hardware', label: 'Hardware' },

@@ -1,0 +1,29 @@
+export const brand = 'BrowserScan';
+export const homeTitle = 'BrowserScan — Check your browser fingerprint and trust score';
+export const overview = 'BrowserScan is an independent tool for checking browser fingerprints, network signals and WebRTC leaks.';
+export const updated = '2026-12-27';
+export const scanNotice = 'Starting a scan saves your IP address and browser fingerprint. IP lookup and WebRTC services also receive your IP. Anyone with the report ID can read the full report. People sharing your public IP may see the latest result. Automatic deletion is unconfirmed. There is no self-service deletion.';
+export const demoNotice = 'Explore an example with sample values. The demo makes no measurements, opens no saved report and creates no scan record.';
+
+export const guide = [
+  {
+    title: 'Which option should I choose?',
+    text: 'Choose View labeled demo to learn how the report works. For your own results, open this page in the browser you want to check. Choose Start live scan only if you agree to send and save the data described above. You can read this guide without JavaScript. The interactive options require JavaScript.'
+  },
+  {
+    title: 'How do I read the score?',
+    text: 'A browser fingerprint combines signals such as screen size, language and graphics settings. The score starts at 100. Network risks, WebRTC leaks and conflicting signals can lower it. A high score cannot prove anonymity. If a check has no result, treat it as unknown.'
+  },
+  {
+    title: 'What can an assistant do?',
+    text: 'An assistant can explain the steps and what a warning means. It cannot measure your browser or IP from a conversation, run a fingerprint scan for you or retrieve a hidden report. Optional AI chat sends your question and recent messages to OpenRouter and its model provider. It does not attach your report or its ID.'
+  },
+  {
+    title: 'How can I share a finding safely?',
+    text: 'Describe the warning in words. Leave out report links, IDs, IP addresses and fingerprint values. A report link can grant access without a password. Clearing browser data does not remove the saved report, revoke its link or delete separate print copies.'
+  },
+  {
+    title: 'What if a scan fails?',
+    text: 'An interrupted scan may already have saved a record. A missing result does not prove deletion. If the service is busy, wait before trying again. Starting another live scan creates a separate record. Use the demo if you only need an example.'
+  }
+];

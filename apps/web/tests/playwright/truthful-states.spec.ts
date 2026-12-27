@@ -1,53 +1,31 @@
 import { test, expect } from '@playwright/test';
 
-const serviceError = JSON.stringify({
-  status: 'error',
-  message: 'Service unavailable in test'
-});
-
 test.describe('Truthful report states', () => {
-  test('does not substitute sample data when the live report fails', async ({ page }) => {
-    await page.route('**/api/scan/latest', (route) => route.fulfill({
-      status: 503,
-      contentType: 'application/json',
-      body: serviceError
-    }));
-
+  test('the initial dashboard shows no result or automatic IP lookup', async ({ page }) => {
+    const calls: string[] = [];
+    page.on('request', r => {
+      if (r.url().includes('/api/scan/')) calls.push(r.method());
+    });
     await page.goto('/');
-
-    await expect(page.getByRole('alert', { name: 'Live scan unavailable' })).toBeVisible();
-    await expect(page.getByText('64.32.13.210')).toHaveCount(0);
-    await expect(page.getByText('82', { exact: true })).toHaveCount(0);
-    await expect(page.getByText(/all systems nominal/i)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Start live scan' })).toBeEnabled();
+    await expect(page.getByRole('region', { name: 'Trust score visualization' })).toHaveCount(0);
+    expect(calls).toEqual([]);
   });
 
   test('shows sample values only after the user selects a labeled demo', async ({ page }) => {
-    await page.route('**/api/scan/latest', (route) => route.fulfill({
-      status: 503,
-      contentType: 'application/json',
-      body: serviceError
-    }));
-
     await page.goto('/');
     await page.getByRole('button', { name: 'View labeled demo' }).click();
-
     await expect(page.getByRole('status', { name: 'Demo report' })).toBeVisible();
-    await expect(page.getByText('64.32.13.210')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Export PDF' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Share Link' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Close demo' }).click();
+    await expect(page.getByRole('region', { name: 'Trust score visualization' })).toHaveCount(0);
   });
 
-  test('shows the same unavailable state on a detailed report', async ({ page }) => {
-    await page.route('**/api/scan/latest', (route) => route.fulfill({
-      status: 503,
-      contentType: 'application/json',
-      body: serviceError
-    }));
-
+  test('a detailed report is empty without a current scan', async ({ page }) => {
     await page.goto('/report/network');
-
-    await expect(page.getByRole('alert', { name: 'Live report unavailable' })).toBeVisible();
-    await expect(page.getByText(/No sample data was substituted/i)).toBeVisible();
+    await expect(page.getByRole('status', { name: 'No scan data' })).toBeVisible();
+    await expect(page.getByText('DEMO DATA', { exact: true })).toHaveCount(0);
   });
 });
 

@@ -18,7 +18,7 @@ export default function PrivacyPage() {
         <p>
           Open a demo instead of starting a live scan if you only want to see how a report works.
           Cloudflare hosts BrowserScan and receives your IP address, request headers and the pages
-          you visit. The site can request the latest report for your public IP when a page opens.
+          you visit. Opening the dashboard does not request a saved report or start a scan.
         </p>
       </header>
       <section className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-5">
@@ -26,7 +26,7 @@ export default function PrivacyPage() {
         <p>
           Anyone with the report ID can read the full report without signing in. Treat links,
           printouts and screenshots containing the ID as private. Someone using the same public IP,
-          including a shared office network or VPN exit, may see the latest report for that address.
+          including a shared office network or VPN exit, may still access the latest report through the existing IP-based lookup.
         </p>
         <p>
           Automatic deletion is unconfirmed. Reports, links and saved printouts may remain
@@ -84,6 +84,7 @@ export default function PrivacyPage() {
           details, report links and fingerprint data. Providers apply their own retention policies.
         </p>
       </section>
+      <Link href="/" className="inline-block text-emerald-300 underline underline-offset-4">Compare a live scan and a demo</Link>
     </article>
   );
 }

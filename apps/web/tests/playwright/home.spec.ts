@@ -1,21 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { sampleReport } from '../../src/lib/sample-report';
-
 test.describe('BrowserScan Homepage', () => {
   test.beforeEach(async ({ page }) => {
-    await page.route('**/api/scan/latest', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          status: 'ok',
-          data: {
-            ...sampleReport,
-            meta: { ...sampleReport.meta, scan_id: 'live-home-test' }
-          }
-        })
-      });
-    });
     await page.goto('/');
   });
 
@@ -27,15 +12,15 @@ test.describe('BrowserScan Homepage', () => {
   });
 
   test('displays dashboard panels', async ({ page }) => {
-    // Check for main dashboard sections
-    await expect(page.getByText('Identity')).toBeVisible();
-    await expect(page.getByText('Score')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Trust score visualization' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'View labeled demo' }).click();
+    await expect(page.getByText('Identity', { exact: true })).toBeVisible();
+    await expect(page.getByText('Deduction Log', { exact: true })).toBeVisible();
   });
 
-  test('health ring displays score', async ({ page }) => {
-    // Check for score display (numerical value 0-100)
-    const scoreText = page.locator('text=/\\d{1,3}(?:\\/100)?/');
-    await expect(scoreText.first()).toBeVisible({ timeout: 10000 });
+  test('health ring displays the labeled demo score', async ({ page }) => {
+    await page.getByRole('button', { name: 'View labeled demo' }).click();
+    await expect(page.getByRole('img', { name: /Trust score: 82 out of 100/ })).toBeVisible();
   });
 
   test('page has proper meta title', async ({ page }) => {

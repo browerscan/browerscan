@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test.describe('AI Chat Widget', () => {
   test.beforeEach(async ({ page }) => {
-    await Promise.all([page.waitForResponse('**/api/scan/latest'), page.goto('/')]);
+    await page.goto('/');
     await page.getByRole('button', { name: 'View labeled demo' }).click();
     await expect(page.getByText('DEMO DATA', { exact: true })).toBeVisible();
   });
@@ -53,7 +53,7 @@ test.describe('AI Chat Widget', () => {
 
   test('keeps report identifiers and links out of chat', async ({ page }) => {
     await page.getByRole('button', { name: 'Open AI chat assistant' }).click();
-    await expect(page.getByText(/OpenRouter and its model provider/)).toBeVisible();
+    await expect(page.locator('form').getByText(/OpenRouter and its model provider/)).toBeVisible();
     const requests: string[] = [];
     page.on('request', request => {
       if (request.url().endsWith('/api/ai/chat')) requests.push(request.method());
@@ -140,9 +140,9 @@ test('explains report access before the initial scan and rescan', async ({ page 
   await page.setViewportSize({ width: 390, height: 844 });
   const scans: string[] = [];
   page.on('request', request => {
-    if (/\/api\/scan\/(start|collect)$/.test(request.url())) scans.push(request.method());
+    if (new URL(request.url()).pathname.startsWith('/api/')) scans.push(request.method());
   });
-  const [response] = await Promise.all([page.goto('/'), page.waitForResponse('**/api/scan/latest')]);
+  const response = await page.goto('/');
   expect(await response!.text()).toContain('Automatic deletion is unconfirmed');
   const notice = page.getByText(/Starting a scan saves your IP address/);
   await expect(notice).toBeVisible();
@@ -150,10 +150,12 @@ test('explains report access before the initial scan and rescan', async ({ page 
   await expect(notice).toContainText('There is no self-service deletion');
   await expect(page.getByRole('button', { name: 'Start live scan' })).toBeVisible();
   expect(await notice.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await notice.scrollIntoViewIfNeeded();
+  await expect(page.getByText(/The demo makes no measurements/)).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'View labeled demo' })).toBeInViewport();
   await page.screenshot({ path: test.info().outputPath('scan.png') });
   await page.getByRole('button', { name: 'View labeled demo' }).click();
   await expect(page.getByRole('button', { name: 'Start Scan' })).toBeVisible();
+  await expect(page.getByText(/Start Scan measures this browser/)).toBeVisible();
   await expect(notice).toBeVisible();
   await notice.getByRole('link').click();
   await expect(page).toHaveURL(/\/knowledge\/privacy$/);
@@ -169,4 +171,55 @@ test('rejects invalid chat before any provider call', async ({ request }) => {
   const response = await request.post('/api/ai/chat', { data: { message: '', history: [] } });
   expect(response.status()).toBe(400);
   expect((await response.json()).error.code).toBe('VALIDATION_ERROR');
+});
+
+test('public guide and safe choices work without client scripts', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  const page = await context.newPage();
+  try {
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Start live scan' })).toBeDisabled();
+    await expect(page.getByText(/An assistant can explain/)).toBeVisible();
+    await expect(page.getByText(/Automatic deletion is unconfirmed/)).toBeVisible();
+    await expect(page.getByText(/The demo makes no measurements/)).toBeVisible();
+    await page.getByRole('link', { name: 'Read as Markdown' }).click();
+    await expect(page).toHaveURL(/index\.md$/);
+    await expect(page.locator('body')).toContainText('What if a scan fails?');
+  } finally {
+    await context.close();
+  }
+});
+
+test('discovery and first render agree on identity, privacy and canonical URLs', async ({ page, request }) => {
+  const reads: string[] = [];
+  page.on('request', r => {
+    if (new URL(r.url()).pathname.startsWith('/api/')) reads.push(r.method());
+  });
+  const response = await page.goto('/');
+  const html = await response!.text();
+  expect(html).toContain('application/ld+json');
+  expect(html).toContain('What can an assistant do?');
+  await expect(page.getByRole('button', { name: 'Start live scan' })).toBeEnabled();
+  await expect(page.locator('link[rel="canonical"]')).toHaveJSProperty('href', 'https://browserscan.org/');
+  await expect(page.locator('link[type="text/markdown"]')).toHaveAttribute('href', /\/index\.md$/);
+  await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute('content', 'BrowserScan');
+  const graph = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent() ?? '')['@graph'];
+  expect(graph.filter((entity: { '@type': string }) => entity['@type'] === 'WebSite')).toEqual([
+    expect.objectContaining({ name: 'BrowserScan', url: 'https://browserscan.org/' })
+  ]);
+  await page.screenshot({ path: test.info().outputPath('desktop.png') });
+  for (const [path, mime, words] of [
+    ['/llms.txt', 'text/plain', '# BrowserScan'],
+    ['/index.md', 'text/markdown', 'The demo makes no measurements'],
+    ['/robots.txt', 'text/plain', 'Disallow: /report'],
+    ['/sitemap.xml', 'xml', 'https://browserscan.org/knowledge/privacy']
+  ]) {
+    const r = await request.get(path);
+    expect(r.status()).toBe(200);
+    expect(r.headers()['content-type']).toContain(mime);
+    expect(await r.text()).toContain(words);
+  }
+  await page.goto('/report/network');
+  await expect(page.getByRole('status', { name: 'No scan data' })).toBeVisible();
+  expect(reads).toEqual([]);
 });

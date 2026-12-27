@@ -8,7 +8,7 @@ if (!Number.isInteger(port) || port < 1024 || port > 65535) {
 
 export default defineConfig({
   testDir: './tests/playwright',
-  testMatch: 'ai-chat.spec.ts',
+  testMatch: ['ai-chat.spec.ts', 'scan-flow.spec.ts', 'truthful-states.spec.ts', 'home.spec.ts'],
   workers: 1,
   retries: 0,
   reporter: 'list',

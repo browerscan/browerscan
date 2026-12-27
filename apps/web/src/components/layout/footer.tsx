@@ -42,7 +42,7 @@ export function Footer() {
               <span className="font-mono text-sm font-semibold text-zinc-100">BrowserScan</span>
             </Link>
             <p className="mt-4 text-sm text-zinc-500 max-w-xs">
-              Advanced browser fingerprinting and trust score analysis. Detect bots, leaks, and spoofing attempts.
+              Independent browser fingerprint checks and a sample report you can explore without running a scan.
             </p>
             <div className="mt-4 flex gap-3">
               <a
@@ -132,14 +132,11 @@ export function Footer() {
         {/* Bottom Bar */}
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-zinc-800/80 pt-8 sm:flex-row">
           <p className="text-xs text-zinc-600">
-            &copy; {new Date().getFullYear()} BrowserScan. Open source browser intelligence.
+            &copy; {new Date().getFullYear()} BrowserScan. Independent browser diagnostics.
           </p>
-          <div className="flex items-center gap-4 text-xs text-zinc-600">
-            <span className="flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              All systems operational
-            </span>
-            <span>v1.0.0</span>
+          <div className="flex items-center gap-4 text-sm text-zinc-400">
+            <a href="/index.md" className="hover:text-zinc-100">Markdown guide</a>
+            <a href="/llms.txt" className="hover:text-zinc-100">llms.txt</a>
           </div>
         </div>
       </div>

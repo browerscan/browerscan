@@ -1,7 +1,7 @@
 {
-  "name": "BrowserScan — Browser Fingerprint & Trust Score Analyzer",
+  "name": "BrowserScan",
   "short_name": "BrowserScan",
-  "description": "Free browser fingerprint analyzer and trust score calculator. Detect VPNs, proxies, WebRTC leaks, DNS leaks, bot signatures, and spoofing attempts.",
+  "description": "Check browser signals and understand a trust score or explore a sample report.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#09090b",

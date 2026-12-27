@@ -1,161 +1,54 @@
 import { test, expect } from '@playwright/test';
-import { sampleReport } from '../../src/lib/sample-report';
 
-test.beforeEach(async ({ page }) => {
-  await page.route('**/api/scan/latest', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        status: 'ok',
-        data: {
-          ...sampleReport,
-          meta: { ...sampleReport.meta, scan_id: 'live-scan-flow-test' }
-        }
-      })
+test.describe('Public scan flow', () => {
+  test('demo shows all four types of evidence without starting a scan', async ({ page }) => {
+    const requests: string[] = [];
+    page.on('request', request => {
+      if (new URL(request.url()).pathname.startsWith('/api/')) requests.push(request.method());
     });
-  });
-});
-
-/**
- * E2E tests for the complete browser fingerprinting scan flow
- * Tests the journey from homepage → scan start → data collection → report viewing
- */
-
-test.describe('Complete Scan Flow', () => {
-  test('full scan journey from homepage to detailed report', async ({ page }) => {
-    // Step 1: Visit homepage
     await page.goto('/');
     await expect(page.locator('h1')).toContainText('Trust Score');
-
-    // Step 2: Wait for initial scan to auto-start (if implemented) or check for score display
-    // The health ring should eventually show a score
-    const scoreElement = page.locator('[role="status"][aria-live="polite"]').first();
-    await expect(scoreElement).toBeVisible({ timeout: 15000 });
-
-    // Step 3: Verify score is displayed (number 0-100)
-    const scoreText = await page.textContent('text=/^\\d{1,3}$/');
-    if (scoreText) {
-      const score = parseInt(scoreText, 10);
-      expect(score).toBeGreaterThanOrEqual(0);
-      expect(score).toBeLessThanOrEqual(100);
+    await expect(page.getByRole('button', { name: 'Start live scan' })).toBeEnabled();
+    await expect(page.getByRole('region', { name: 'Trust score visualization' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'View labeled demo' }).click();
+    await expect(page.getByRole('status', { name: 'Demo report' })).toBeVisible();
+    await expect(page.getByRole('img', { name: /Trust score: 82 out of 100, grade B/ })).toBeVisible();
+    for (const section of ['Protocol Fingerprints', 'Hardware Surface', 'Software Surface', 'Consistency Matrix']) {
+      await expect(page.getByText(section, { exact: true })).toBeVisible();
     }
-
-    // Step 4: Verify grade is displayed (A+ through F)
-    const gradePattern = /^(A\+|A-|A|B\+|B-|B|C\+|C-|C|D|F)$/;
-    const gradeElement = page.locator('text=/^(A\\+|A-|A|B\\+|B-|B|C\\+|C-|C|D|F)$/').first();
-    await expect(gradeElement).toBeVisible();
-
-    // Step 5: Check dashboard sections are populated
-    await expect(page.getByText('Identity')).toBeVisible();
-    await expect(page.getByText('Score')).toBeVisible();
-
-    // Step 6: Navigate to detailed network report
-    const networkLink = page.locator('a[href*="/report/network"]').first();
-    if (await networkLink.isVisible()) {
-      await networkLink.click();
-      await expect(page).toHaveURL(/\/report\/network/);
-
-      // Verify network report content
-      await expect(page.getByText('Network Layer')).toBeVisible();
-      await expect(page.getByText(/Packet & TLS/i)).toBeVisible();
+    for (const label of ['Timezone vs IP', 'Language vs Locale', 'OS Consistency']) {
+      await expect(page.getByText(label, { exact: true })).toBeVisible();
     }
-
-    // Step 7: Navigate to hardware report
-    await page.goto('/report/hardware');
-    await expect(page.getByText('Hardware Layer')).toBeVisible();
-    await expect(page.getByText(/Canvas|WebGL/i).first()).toBeVisible();
-
-    // Step 8: Navigate to software report
-    await page.goto('/report/software');
-    await expect(page.getByText('Software Layer')).toBeVisible();
-
-    // Step 9: Navigate to consistency report
-    await page.goto('/report/consistency');
-    await expect(page.getByText('Consistency')).toBeVisible();
+    expect(requests).toEqual([]);
   });
 
-  test('scan data persists across report navigation', async ({ page }) => {
-    // Load homepage and wait for scan
+  test('a demo does not grant access to a saved report after navigating', async ({ page }) => {
     await page.goto('/');
-    await page.waitForTimeout(3000); // Allow time for scan to complete
-
-    // Get initial score from homepage
-    const homepageScore = await page.textContent('text=/^\\d{1,3}$/', { timeout: 10000 });
-
-    // Navigate to network report
-    await page.goto('/report/network');
-
-    // Score should be consistent (if displayed on report page)
-    const reportScoreElements = page.locator('text=/Score|Trust/i');
-    await expect(reportScoreElements.first()).toBeVisible();
-
-    // Navigate back to homepage
-    await page.goto('/');
-
-    // Score should still be visible and potentially the same (if using cached data)
-    await expect(page.locator('text=/^\\d{1,3}$/').first()).toBeVisible();
+    await page.getByRole('button', { name: 'View labeled demo' }).click();
+    await expect(page.getByRole('status', { name: 'Demo report' })).toBeVisible();
+    await page.goto('/report');
+    await page.locator('main a[href="/report/network"]').last().click();
+    await expect(page.getByRole('status', { name: 'No scan data' })).toBeVisible();
+    await page.getByRole('link', { name: 'Go to Dashboard' }).click();
+    await expect(page.getByRole('button', { name: 'View labeled demo' })).toBeEnabled();
+    await expect(page.getByRole('region', { name: 'Trust score visualization' })).toHaveCount(0);
   });
 
-  test('loading states display correctly during scan', async ({ page }) => {
-    // Go to homepage - scan may auto-start
-    await page.goto('/');
-
-    // Check for either loading indicator or scan console
-    const scanConsole = page.locator('[role="region"][aria-label="Scan console"]');
-    const healthRing = page.locator('[role="region"][aria-label="Trust score visualization"]');
-
-    // At least one should be visible
-    const consoleVisible = await scanConsole.isVisible().catch(() => false);
-    const ringVisible = await healthRing.isVisible().catch(() => false);
-
-    expect(consoleVisible || ringVisible).toBeTruthy();
-  });
-
-  test('empty state shows when no scan data available', async ({ page }) => {
-    // Create a new incognito context to clear any stored scan data
-    const context = await page.context().browser()?.newContext();
-    if (!context) return;
-
-    const newPage = await context.newPage();
-
-    // Navigate to report page directly without running scan
-    await newPage.goto('/report/network');
-
-    // Should show empty state or loading indicator
-    const emptyStateText = ['No scan data', 'Live report unavailable', 'run a scan', 'Please scan'];
-    let foundEmptyState = false;
-
-    for (const text of emptyStateText) {
-      if (await newPage.getByText(new RegExp(text, 'i')).isVisible().catch(() => false)) {
-        foundEmptyState = true;
-        break;
-      }
-    }
-
-    expect(foundEmptyState).toBeTruthy();
-
-    await context.close();
-  });
+  for (const section of ['network', 'hardware', 'software', 'consistency']) {
+    test('fresh ' + section + ' page stays empty and never requests a shared-IP report', async ({ page }) => {
+      const reads: string[] = [];
+      page.on('request', r => {
+        if (r.url().includes('/api/scan/')) reads.push(r.method());
+      });
+      await page.goto('/report/' + section);
+      await expect(page.getByRole('status', { name: 'No scan data' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Go to Dashboard' })).toBeVisible();
+      expect(reads).toEqual([]);
+    });
+  }
 });
 
 test.describe('Scan Console Behavior', () => {
-  test('scan console shows progress messages', async ({ page }) => {
-    await page.goto('/');
-
-    // Look for scan console
-    const scanConsole = page.locator('[role="region"][aria-label="Scan console"]');
-
-    if (await scanConsole.isVisible()) {
-      // Check for status indicator
-      const statusDot = page.locator('[role="status"][aria-label*="Scan"]').first();
-      await expect(statusDot).toBeVisible();
-
-      // Should show engine version or status text
-      await expect(page.getByText(/BrowserScan Engine|Status/i).first()).toBeVisible();
-    }
-  });
-
   test('scan console displays session duration when tracking', async ({ page }) => {
     await page.goto('/simulation/behavior');
 
@@ -168,125 +61,6 @@ test.describe('Scan Console Behavior', () => {
     if (await recordingText.isVisible()) {
       await expect(recordingText).toContainText(/\d+s/);
     }
-  });
-});
-
-test.describe('Report Navigation Flow', () => {
-  test('breadcrumb navigation works correctly', async ({ page }) => {
-    // Start at detailed report
-    await page.goto('/report/network');
-
-    // Look for back link
-    const backLink = page.getByText('Back to Report');
-    if (await backLink.isVisible()) {
-      await backLink.click();
-      await expect(page).toHaveURL(/\/report$/);
-    }
-  });
-
-  test('report section pills navigate between tabs', async ({ page }) => {
-    await page.goto('/report/network');
-
-    // Click on Hardware pill
-    const hardwarePill = page.locator('a[href*="/report/hardware"]').first();
-    if (await hardwarePill.isVisible()) {
-      await hardwarePill.click();
-      await expect(page).toHaveURL(/\/report\/hardware/);
-      await expect(page.getByText('Hardware Layer')).toBeVisible();
-    }
-
-    // Click on Software pill
-    const softwarePill = page.locator('a[href*="/report/software"]').first();
-    if (await softwarePill.isVisible()) {
-      await softwarePill.click();
-      await expect(page).toHaveURL(/\/report\/software/);
-    }
-
-    // Click on Consistency pill
-    const consistencyPill = page.locator('a[href*="/report/consistency"]').first();
-    if (await consistencyPill.isVisible()) {
-      await consistencyPill.click();
-      await expect(page).toHaveURL(/\/report\/consistency/);
-    }
-  });
-});
-
-test.describe('Scan Data Accuracy', () => {
-  test('network report displays IP information', async ({ page }) => {
-    await page.goto('/');
-    await page.waitForTimeout(2000); // Allow scan to run
-
-    await page.goto('/report/network');
-
-    // Should display IP-related information
-    const ipPattern = /\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}/;
-    const hasIP = await page.locator(`text=${ipPattern}`).count() > 0;
-
-    // Even if no IP shown, page should load properly
-    await expect(page.getByText('Network Layer')).toBeVisible();
-  });
-
-  test('hardware report displays canvas/WebGL data', async ({ page }) => {
-    await page.goto('/');
-    await page.waitForTimeout(2000);
-
-    await page.goto('/report/hardware');
-
-    // Should mention canvas or WebGL
-    const hardwareTerms = ['Canvas', 'WebGL', 'GPU', 'Screen', 'Hardware'];
-    let foundTerm = false;
-
-    for (const term of hardwareTerms) {
-      if (await page.getByText(new RegExp(term, 'i')).count() > 0) {
-        foundTerm = true;
-        break;
-      }
-    }
-
-    expect(foundTerm).toBeTruthy();
-  });
-
-  test('software report displays fonts and languages', async ({ page }) => {
-    await page.goto('/');
-    await page.waitForTimeout(2000);
-
-    await page.goto('/report/software');
-
-    // Should display software fingerprint data
-    const softwareTerms = ['Font', 'Language', 'Timezone', 'Software'];
-    let foundTerm = false;
-
-    for (const term of softwareTerms) {
-      if (await page.getByText(new RegExp(term, 'i')).count() > 0) {
-        foundTerm = true;
-        break;
-      }
-    }
-
-    expect(foundTerm).toBeTruthy();
-  });
-
-  test('consistency report shows validation checks', async ({ page }) => {
-    await page.goto('/');
-    await page.waitForTimeout(2000);
-
-    await page.goto('/report/consistency');
-
-    // Should show consistency checks
-    await expect(page.getByText('Consistency')).toBeVisible();
-
-    // Should mention checks or validation
-    const checkTerms = ['Check', 'Validation', 'Match', 'Consistent'];
-    let foundTerm = false;
-
-    for (const term of checkTerms) {
-      if (await page.getByText(new RegExp(term, 'i')).count() > 0) {
-        foundTerm = true;
-        break;
-      }
-    }
-
-    expect(foundTerm).toBeTruthy();
   });
 });
 
@@ -317,6 +91,7 @@ test.describe('Accessibility in Scan Flow', () => {
   test('scan results are announced to screen readers', async ({ page }) => {
     await page.goto('/');
 
+    await page.getByRole('button', { name: 'View labeled demo' }).click();
     // Check for ARIA live regions
     const liveRegion = page.locator('[aria-live="polite"]');
     const count = await liveRegion.count();
@@ -327,6 +102,7 @@ test.describe('Accessibility in Scan Flow', () => {
   test('health ring has proper ARIA labels', async ({ page }) => {
     await page.goto('/');
 
+    await page.getByRole('button', { name: 'View labeled demo' }).click();
     const healthRing = page.locator('[role="region"][aria-label="Trust score visualization"]');
     await expect(healthRing).toBeVisible({ timeout: 10000 });
 

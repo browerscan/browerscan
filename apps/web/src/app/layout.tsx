@@ -5,72 +5,19 @@ import { Footer } from '@/components/layout/footer';
 import { QueryProvider } from '@/components/layout/query-provider';
 import { ToastProvider } from '@/components/ui/toast';
 import { SITE_URL } from '@/lib/env.server';
+import { brand, homeTitle, overview } from '@/lib/scan-guide';
 
 export const metadata: Metadata = {
-	title: {
-		default: 'BrowserScan — Browser Fingerprint & Trust Score Analyzer | Free Online Tool',
-		template: '%s | BrowserScan',
-	},
-	description: 'Free browser fingerprint analyzer and trust score calculator. Detect VPNs, proxies, WebRTC leaks, bot signatures, and spoofing attempts with edge-observed TLS metadata and 50+ detection signals.',
-	metadataBase: new URL(SITE_URL),
-	keywords: [
-		'browser fingerprint',
-		'browser fingerprint test',
-		'trust score',
-		'bot detection',
-		'webrtc leak test',
-		'dns leak test',
-		'ip lookup',
-		'fingerprint analysis',
-		'canvas fingerprint',
-		'webgl fingerprint',
-		'tls metadata',
-		'vpn detection',
-		'proxy detection',
-		'browser privacy test',
-		'anti-detect browser test',
-	],
-	authors: [{ name: 'BrowserScan', url: 'https://browserscan.org' }],
-	creator: 'BrowserScan',
-	publisher: 'BrowserScan',
-	robots: {
-		index: true,
-		follow: true,
-		googleBot: {
-			index: true,
-			follow: true,
-			'max-video-preview': -1,
-			'max-image-preview': 'large',
-			'max-snippet': -1,
-		},
-	},
-	openGraph: {
-		title: 'BrowserScan — Free Browser Fingerprint & Trust Score Analyzer',
-		description: 'Analyze your browser fingerprint and get a trust score. Compare WebRTC evidence, DNS capability status, VPN/proxy signals, and bot indicators.',
-		type: 'website',
-		siteName: 'BrowserScan',
-		locale: 'en_US',
-		url: SITE_URL,
-		images: [
-			{
-				url: '/og-image.png',
-				width: 1200,
-				height: 630,
-				alt: 'BrowserScan - Browser Fingerprint & Trust Score Analyzer',
-			},
-		],
-	},
-	twitter: {
-		card: 'summary_large_image',
-		title: 'BrowserScan — Browser Fingerprint & Trust Score Analyzer',
-		description: 'Free browser fingerprint test. Check your trust score, detect leaks, and see what websites see about you.',
-		creator: '@browserscan',
-		images: ['/og-image.png'],
-	},
-	alternates: {
-		canonical: SITE_URL,
-	},
-	category: 'technology',
+  title: homeTitle,
+  description: overview,
+  metadataBase: new URL(SITE_URL),
+  applicationName: brand,
+  appleWebApp: { title: brand },
+  authors: [{ name: brand, url: SITE_URL }],
+  creator: brand,
+  publisher: brand,
+  openGraph: { siteName: brand, type: 'website' },
+  category: 'technology'
 };
 
 export default function RootLayout({

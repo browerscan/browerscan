@@ -1,10 +1,9 @@
 'use client';
 
 import { ScanNotice } from '@/components/sections/scan-notice';
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Card, CardTitle } from '@/components/ui/card';
-import { BEHAVIOR_HISTORY_PATH, type ScanMeta } from '@browserscan/types';
+import type { ScanMeta } from '@browserscan/types';
 
 interface ActionPanelProps {
   scanId?: string;
@@ -15,33 +14,6 @@ interface ActionPanelProps {
 
 export function ActionPanel({ scanId, onRescan, isScanning, serverMeta }: ActionPanelProps) {
   const isDemo = !scanId || scanId === 'demo-scan-id';
-  const [behaviorStatus, setBehaviorStatus] = useState<null | {
-    verdict: string;
-    human_probability: number;
-    timestamp: number;
-  }>(null);
-
-  useEffect(() => {
-    let mounted = true;
-    fetch(BEHAVIOR_HISTORY_PATH)
-      .then(async (res) => {
-        if (!res.ok) throw new Error('history fetch failed');
-        return res.json() as Promise<{ data?: Array<{ verdict?: string; human_probability?: number; timestamp?: number }> }>;
-      })
-      .then((json) => {
-        const latest = Array.isArray(json.data) && json.data.length > 0 ? json.data[0] : null;
-        if (mounted && latest?.verdict && typeof latest.human_probability === 'number' && typeof latest.timestamp === 'number') {
-          setBehaviorStatus({
-            verdict: latest.verdict,
-            human_probability: latest.human_probability,
-            timestamp: latest.timestamp
-          });
-        }
-      })
-      .catch(() => {});
-
-    return () => { mounted = false; };
-  }, []);
   const handleRescan = () => {
     if (onRescan && !isScanning) {
       onRescan();
@@ -114,22 +86,6 @@ export function ActionPanel({ scanId, onRescan, isScanning, serverMeta }: Action
           </div>
         </div>
       )}
-      {behaviorStatus && (
-        <div className="mt-3 rounded-lg border border-sky-500/30 bg-sky-500/5 p-3 text-xs text-sky-100">
-          <p className="font-semibold text-sky-300">Behavior Telemetry</p>
-          <div className="mt-2 flex items-center justify-between">
-            <div>
-              <p className="text-[10px] uppercase tracking-[0.2em] text-sky-400">Verdict</p>
-              <p className="font-mono text-sm">{behaviorStatus.verdict}</p>
-            </div>
-            <div className="text-right">
-              <p className="text-[10px] uppercase tracking-[0.2em] text-sky-400">Human Probability</p>
-              <p className="font-mono text-sm">{behaviorStatus.human_probability}%</p>
-              <p className="text-[10px] text-sky-400">{new Date(behaviorStatus.timestamp * 1000).toLocaleTimeString()}</p>
-            </div>
-          </div>
-        </div>
-      )}
       <div className="mt-4 space-y-3">
         {/* Export PDF */}
         <button
@@ -153,6 +109,7 @@ export function ActionPanel({ scanId, onRescan, isScanning, serverMeta }: Action
           <span className="text-sky-400" aria-hidden="true">→</span>
         </button>
 
+        {isDemo && <p className="text-sm text-amber-200">This is a sample. Start Scan measures this browser and saves a new report.</p>}
         <ScanNotice />
         {/* Re-Scan */}
         <button
