@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { tabToNextControl } from './keyboard';
 
 test.describe('Public scan flow', () => {
   test('demo shows all four types of evidence without starting a scan', async ({ page }) => {
@@ -65,17 +66,33 @@ test.describe('Scan Console Behavior', () => {
 });
 
 test.describe('Error Handling', () => {
-  test('handles network errors gracefully', async ({ page }) => {
-    // Simulate offline scenario
-    await page.context().setOffline(true);
-    await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 10000 }).catch(() => {});
-
-    // Should show some error state or fallback
-    const hasContent = await page.locator('body').textContent();
-    expect(hasContent).toBeTruthy();
-
-    // Re-enable network
-    await page.context().setOffline(false);
+  test('handles network errors gracefully', async ({ page, context }) => {
+    const calls: string[] = [];
+    page.on('request', r => {
+      if (new URL(r.url()).pathname.startsWith('/api/')) calls.push(r.method());
+    });
+    // A cold offline navigation cannot load the app. Disconnect a real loaded page.
+    await page.goto('/');
+    const start = page.getByRole('button', { name: 'Start live scan', exact: true });
+    await expect(start).toBeEnabled();
+    const offline = page.getByRole('status').filter({ hasText: 'You are offline' });
+    try {
+      await context.setOffline(true);
+      await expect(offline).toBeVisible();
+      await expect(start).toBeDisabled();
+      await expect(page.getByRole('heading', { name: 'Browser fingerprint guide' })).toBeVisible();
+      await page.getByRole('button', { name: 'View labeled demo' }).click();
+      await expect(page.getByRole('status', { name: 'Demo report' })).toBeVisible();
+      await expect(page.getByText('Hardware Surface', { exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Start Scan', exact: true })).toBeDisabled();
+      await page.getByRole('button', { name: 'Close demo' }).click();
+      await expect(start).toBeDisabled();
+    } finally {
+      await context.setOffline(false);
+    }
+    await expect(offline).toHaveCount(0);
+    await expect(start).toBeEnabled();
+    expect(calls).toEqual([]);
   });
 
   test('invalid report URLs show appropriate message', async ({ page }) => {
@@ -113,22 +130,24 @@ test.describe('Accessibility in Scan Flow', () => {
     }
   });
 
-  test('skip to main content link works', async ({ page }) => {
+  test('skip to main content link works', async ({ page, browserName }) => {
     await page.goto('/');
+    await expect(page.getByRole('button', { name: 'View labeled demo' })).toBeEnabled();
+    const skip = page.getByRole('link', { name: 'Skip to main content', exact: true });
+    const main = page.getByRole('main');
+    await tabToNextControl(page, browserName);
+    await expect(skip).toBeFocused();
+    await expect(skip).toBeInViewport({ ratio: 1 });
+    await expect(skip).toHaveAttribute('href', '#main-content');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/#main-content$/);
+    await expect(main).toBeFocused();
+    await tabToNextControl(page, browserName);
+    await expect(main.getByRole('link', { name: 'How reports are shared and kept' })).toBeFocused();
 
-    // Tab to skip link (should be first focusable element)
-    await page.keyboard.press('Tab');
-
-    // Skip link should be focused and visible when focused
-    const skipLink = page.getByText('Skip to main content');
-    const isFocused = await skipLink.evaluate((el) => el === document.activeElement);
-
-    if (isFocused) {
-      await skipLink.click();
-
-      // Main content should be focused
-      const mainContent = page.locator('main#main-content');
-      await expect(mainContent).toBeVisible();
-    }
+    await skip.focus();
+    await skip.click();
+    await expect(main).toBeVisible();
+    await expect(main).toBeFocused();
   });
 });

@@ -52,11 +52,22 @@ test.describe('Tools Index Page', () => {
   });
 
   test('shows Leak Test tool card', async ({ page }) => {
-    await expect(page.getByText('Leak Test')).toBeVisible();
+    const tools = page.getByRole('navigation', { name: 'Security tools' });
+    const leak = tools.getByRole('link', { name: 'WebRTC & DNS Leak Test', exact: true });
+    await expect(leak).toBeVisible();
+    await expect(leak).toHaveAttribute('href', '/tools/leak-test');
+    await expect(leak).toHaveAccessibleDescription(/WebRTC IP evidence/);
   });
 
   test('shows PDF Generator tool card', async ({ page }) => {
-    await expect(page.getByText('PDF')).toBeVisible();
+    const tools = page.getByRole('navigation', { name: 'Security tools' });
+    const pdf = tools.getByRole('link', { name: 'PDF Report Generator', exact: true });
+    await expect(pdf).toBeVisible();
+    await expect(pdf).toHaveAttribute('href', '/tools/pdf-gen');
+    await expect(pdf).toHaveAccessibleDescription(/completed live report/);
+    await pdf.click();
+    await expect(page).toHaveURL(/\/tools\/pdf-gen$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'PDF Report Generator' })).toBeVisible();
   });
 
   test('tool cards are clickable', async ({ page }) => {
@@ -146,9 +157,27 @@ test.describe('PDF Generator Tool', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   });
 
-  test('shows generate button', async ({ page }) => {
-    const generateBtn = page.getByRole('button', { name: /generate|pdf/i });
-    await expect(generateBtn).toBeVisible();
+  test('explains the PDF prerequisite and offers scan choices without a fake action', async ({ page }) => {
+    const state = page.getByRole('region', { name: 'No live report in this tab' });
+    await expect(state).toBeVisible();
+    await expect(state).toContainText('A demo cannot be exported');
+    await expect(page.getByRole('button', { name: /generate|pdf/i })).toHaveCount(0);
+    await expect(page.locator('form[action$="/pdf"]')).toHaveCount(0);
+    const review = state.getByRole('link', { name: 'Review scan options' });
+    await expect(review).toHaveAttribute('href', '/');
+    await review.click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('button', { name: 'Start live scan' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'View labeled demo' })).toBeEnabled();
+    await expect(page.getByText(/Automatic deletion is unconfirmed/)).toBeVisible();
+  });
+
+  test('invalid print requests fail without returning a report or a success placeholder', async ({ request }) => {
+    const res = await request.get('/api/scan/not-a-report/pdf');
+    expect(res.status()).toBe(404);
+    expect(res.headers()['cache-control']).toContain('no-store');
+    expect(res.headers()['content-type']).toContain('text/plain');
+    expect(await res.text()).toContain('This report is unavailable');
   });
 });
 

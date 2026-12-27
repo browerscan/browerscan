@@ -36,17 +36,11 @@ export default function RootLayout({
 				<meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
 			</head>
 			<body className="antialiased">
-				<a
-					href="#main-content"
-					className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-emerald-500 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 focus:ring-offset-zinc-900"
-				>
-					Skip to main content
-				</a>
 				<QueryProvider>
 					<ToastProvider>
 						<div className="flex min-h-screen flex-col bg-[#09090b] text-zinc-100">
 							<Header />
-							<main id="main-content" className="flex-1">{children}</main>
+							<main id="main-content" tabIndex={-1} className="min-w-0 flex-1 scroll-mt-20 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-400">{children}</main>
 							<Footer />
 						</div>
 					</ToastProvider>

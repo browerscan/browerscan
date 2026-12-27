@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
+import { z } from 'zod';
 import Link from 'next/link';
 
 interface ExposureAssessment {
@@ -42,13 +43,25 @@ const commonPorts = [
   { port: 5432, service: 'PostgreSQL', exposure: 'Do not expose directly to the internet' }
 ];
 
+const ipAddress = z.string().ip();
+
 export default function NetworkExposurePage() {
   const [targetIp, setTargetIp] = useState('');
   const [assessment, setAssessment] = useState<ExposureAssessment | null>(null);
   const [assessing, setAssessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function assess() {
+  const address = targetIp.trim();
+  const invalid = address !== '' && !ipAddress.safeParse(address).success;
+
+  async function assess(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (assessing) return;
+    if (invalid) {
+      setAssessment(null);
+      setError('Enter a valid IPv4 or IPv6 address, or clear the field to check your connection.');
+      return;
+    }
     setAssessing(true);
     setAssessment(null);
     setError(null);
@@ -57,20 +70,20 @@ export default function NetworkExposurePage() {
       const response = await fetch('/api/tools/port-scan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(targetIp.trim() ? { ip: targetIp.trim() } : {})
+        body: JSON.stringify(address ? { ip: address } : {})
       });
-      const payload = await response.json().catch(() => ({})) as {
-        data?: ExposureAssessment;
-        message?: string;
-      };
+      const payload = await response.json() as { data?: ExposureAssessment };
 
       if (!response.ok || !payload.data) {
-        throw new Error(payload.message || 'Network assessment is unavailable');
+        setError(response.status === 429
+          ? 'Too many requests. Wait a minute before trying again.'
+          : 'Network assessment is unavailable. Check the address and try again later.');
+        return;
       }
 
       setAssessment(payload.data);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Network assessment failed');
+    } catch {
+      setError('The assessment could not finish. Check your connection and try again.');
     } finally {
       setAssessing(false);
     }
@@ -96,40 +109,39 @@ export default function NetworkExposurePage() {
           Capability boundary
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-          Cloudflare Workers cannot open arbitrary TCP connections to test remote ports. BrowserScan reports
-          only network facts returned by IPBot/IP intelligence and never invents open, closed, or filtered states.
+          This check sends the address to an IP intelligence service. It cannot determine which ports are open or closed.
         </p>
       </section>
 
       <section className="rounded-2xl border border-zinc-800/80 bg-zinc-950/70 p-6" aria-labelledby="assessment-heading">
         <h2 id="assessment-heading" className="text-sm font-semibold text-zinc-100">Assess a public IP</h2>
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-          <label className="flex-1">
-            <span className="sr-only">Public IP address</span>
+        <form onSubmit={assess} className="mt-4 space-y-3">
+          <label htmlFor="network-ip" className="block text-sm font-medium text-zinc-200">Public IP address</label>
+          <p id="network-hint" className="text-sm text-zinc-400">
+            Enter an IPv4 or IPv6 address. Leave it empty to use your current IP.
+          </p>
+          <div className="flex flex-col gap-3 sm:flex-row">
             <input
+              id="network-ip"
               value={targetIp}
-              onChange={(event) => setTargetIp(event.target.value)}
-              placeholder="Public IP (leave empty for your request IP)"
-              inputMode="decimal"
-              className="w-full rounded-xl border border-zinc-700 bg-black/40 px-4 py-3 font-mono text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-amber-500/60 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+              onChange={event => { setTargetIp(event.target.value); setError(null); }}
+              aria-invalid={!!error && invalid}
+              aria-describedby={error ? 'network-hint network-error' : 'network-hint'}
+              autoComplete="off"
+              spellCheck={false}
+              className="min-w-0 flex-1 rounded-xl border border-zinc-600 bg-black/40 px-4 py-3 font-mono text-sm text-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
             />
-          </label>
-          <button
-            type="button"
-            onClick={assess}
-            disabled={assessing}
-            className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-6 py-3 text-sm font-medium text-amber-300 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {assessing ? 'Assessing…' : 'Assess network'}
-          </button>
-        </div>
+            <button
+              type="submit"
+              disabled={assessing}
+              className="min-h-11 rounded-xl border border-amber-500/40 bg-amber-500/10 px-6 py-3 text-sm font-medium text-amber-300 hover:bg-amber-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 disabled:opacity-50"
+            >
+              {assessing ? 'Assessing…' : 'Assess network'}
+            </button>
+          </div>
+          {error && <p id="network-error" className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200" role="alert">{error}</p>}
+        </form>
       </section>
-
-      {error && (
-        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200" role="alert">
-          {error}
-        </div>
-      )}
 
       {assessment && (
         <section

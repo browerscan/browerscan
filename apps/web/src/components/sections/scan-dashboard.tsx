@@ -2,12 +2,14 @@
 
 import { useState, useSyncExternalStore } from 'react';
 import { Fingerprint, FileText } from 'lucide-react';
-import dynamic from 'next/dynamic';
 import {
   ActionPanel,
   ConsistencyMatrix,
+  HardwarePanel,
   HealthRing,
   IdentityPanel,
+  LeakPanels,
+  NetworkProtocols,
   RiskBoard,
   ScanNotice,
   ScoreSummary,
@@ -18,41 +20,36 @@ import { demoNotice } from '@/lib/scan-guide';
 import { sampleReport } from '@/lib/sample-report';
 import { useLiveReport, useScanTrigger } from '@/lib/use-live-report';
 
-const LeakPanels = dynamic(() => import('@/components/sections/leak-panels').then(m => m.LeakPanels), {
-  loading: () => <SkeletonCard className="h-40" />
-});
-
-const HardwarePanel = dynamic(() => import('@/components/sections/hardware-panel').then(m => m.HardwarePanel), {
-  loading: () => <SkeletonCard className="h-48" />
-});
-
-const NetworkProtocols = dynamic(() => import('@/components/sections/network-protocols').then(m => m.NetworkProtocols), {
-  loading: () => <SkeletonCard className="h-40" />
-});
-
-function SkeletonCard({ className }: { className?: string }) {
-  return (
-    <div className={`animate-pulse rounded-2xl border border-zinc-800/60 bg-zinc-900/30 ${className ?? 'h-24'}`} />
-  );
+function subscribeToConnection(update: () => void) {
+  window.addEventListener('online', update);
+  window.addEventListener('offline', update);
+  return () => {
+    window.removeEventListener('online', update);
+    window.removeEventListener('offline', update);
+  };
 }
-
-const subscribe = () => () => {};
 
 export function ScanDashboard() {
   // Leave actions disabled on the server. The public guide works with scripts off.
-  const ready = useSyncExternalStore(subscribe, () => true, () => false);
+  const online = useSyncExternalStore(subscribeToConnection, () => navigator.onLine, () => null);
   const [isDemo, setDemo] = useState(false);
   const scan = useScanTrigger();
   const { data: current } = useLiveReport();
   const report = isDemo ? sampleReport : current;
   const isScanning = scan.isPending;
   const rescan = () => {
+    if (!navigator.onLine || isScanning) return;
     setDemo(false);
     scan.mutate();
   };
 
   return (
     <>
+      {online === false && (
+        <p role="status" className="rounded-xl border border-amber-400/40 bg-amber-400/5 p-4 text-amber-100">
+          You are offline. Live scans need a connection. {report ? 'You can still read this result.' : 'You can still explore the demo and guide.'}
+        </p>
+      )}
       {!report && (
         <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
           <section className="flex flex-col items-start rounded-2xl border border-emerald-500/40 bg-emerald-500/5 p-5 sm:p-6">
@@ -60,7 +57,7 @@ export function ScanDashboard() {
               <Fingerprint aria-hidden="true" className="text-emerald-400" /> Scan this browser
             </h2>
             <ScanNotice />
-            <button type="button" disabled={!ready || isScanning} onClick={rescan}
+            <button type="button" disabled={!online || isScanning} onClick={rescan}
               className="mt-auto min-h-11 rounded-lg bg-emerald-400 px-5 py-2 font-semibold text-zinc-950 hover:bg-emerald-300 disabled:cursor-wait">
               {isScanning ? 'Scanning…' : 'Start live scan'}
             </button>
@@ -70,7 +67,7 @@ export function ScanDashboard() {
               <FileText aria-hidden="true" className="text-sky-300" /> Preview a sample
             </h2>
             <p className="my-3 text-sm leading-relaxed text-zinc-300">{demoNotice}</p>
-            <button type="button" disabled={!ready || isScanning} onClick={() => setDemo(true)}
+            <button type="button" disabled={online === null || isScanning} onClick={() => setDemo(true)}
               className="mt-auto min-h-11 rounded-lg border border-sky-400/60 px-5 py-2 font-semibold text-sky-200 hover:bg-sky-400/10">
               View labeled demo
             </button>
@@ -110,7 +107,7 @@ export function ScanDashboard() {
 
           <ActionPanel
             scanId={report.meta.scan_id}
-            onRescan={rescan}
+            onRescan={online ? rescan : undefined}
             isScanning={isScanning}
             serverMeta={report.meta.server}
           />

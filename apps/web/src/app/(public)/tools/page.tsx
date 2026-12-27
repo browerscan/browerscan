@@ -1,7 +1,4 @@
-'use client';
-
 import Link from 'next/link';
-import { motion } from 'framer-motion';
 
 const tools = [
   {
@@ -28,7 +25,7 @@ const tools = [
   {
     href: '/tools/pdf-gen',
     title: 'PDF Report Generator',
-    desc: 'Export your browser fingerprint scan as a professional PDF report.',
+    desc: 'Open a completed live report for printing or saving as PDF. A demo cannot be exported.',
     icon: '📄',
     color: 'sky'
   },
@@ -56,42 +53,31 @@ export default function ToolsIndexPage() {
         <p className="text-xs uppercase tracking-[0.4em] text-zinc-500">BrowserScan</p>
         <h1 className="text-3xl font-semibold text-zinc-50">Security Tools</h1>
         <p className="mt-2 text-sm text-zinc-400 max-w-2xl">
-          Professional utilities for security analysts, penetration testers, and privacy-conscious users.
-          All tools run client-side or through our secure API.
+          Choose a check or open the print view for a live scan. Network tools can send your IP address to outside services.
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {tools.map((tool, index) => (
-          <motion.div
+      <nav aria-label="Security tools" className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {tools.map(tool => (
+          <Link
             key={tool.href}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.1 }}
+            href={tool.href}
+            aria-label={tool.title}
+            aria-describedby={tool.href.split('/').pop() + '-description'}
+            className={`flex items-start gap-4 rounded-2xl border bg-gradient-to-br from-zinc-950/80 to-zinc-900/40 p-5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300 ${colorMap[tool.color]}`}
           >
-            <Link
-              href={tool.href}
-              className={`block rounded-2xl border bg-gradient-to-br from-zinc-950/80 to-zinc-900/40 p-6 backdrop-blur-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg ${colorMap[tool.color]}`}
-            >
-              <div className="flex items-start gap-4">
-                <span className="text-2xl">{tool.icon}</span>
-                <div className="flex-1">
-                  <p className="text-base font-semibold text-zinc-100">{tool.title}</p>
-                  <p className="mt-1 text-sm text-zinc-400 leading-relaxed">{tool.desc}</p>
-                </div>
-                <span className="text-zinc-600">→</span>
-              </div>
-            </Link>
-          </motion.div>
+            <span aria-hidden="true" className="text-2xl">{tool.icon}</span>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-base font-semibold text-zinc-100">{tool.title}</h2>
+              <p id={tool.href.split('/').pop() + '-description'} className="mt-1 text-sm leading-relaxed text-zinc-400">{tool.desc}</p>
+            </div>
+            <span aria-hidden="true" className="text-zinc-400">→</span>
+          </Link>
         ))}
-      </div>
-
-      <div className="mt-4 rounded-xl border border-zinc-800/50 bg-zinc-900/30 p-4">
-        <p className="text-xs text-zinc-500">
-          <span className="text-emerald-400">●</span> All tools are free to use.
-          Results are not stored unless you explicitly export them.
-        </p>
-      </div>
+      </nav>
+      <Link className="inline-flex min-h-11 w-fit items-center text-sm text-emerald-300 underline underline-offset-4" href="/knowledge/privacy">
+        Check data sharing and report retention
+      </Link>
 
       {/* SEO Content Section */}
       <section className="mt-12 space-y-8 border-t border-zinc-800 pt-10">
@@ -337,12 +323,8 @@ export default function ToolsIndexPage() {
             Privacy and Data Handling
           </h2>
           <p className="text-sm leading-relaxed text-zinc-400">
-            We built these tools with privacy as a core principle. Most of the analysis happens
-            directly in your browser. When we do need to make server-side requests (like IP
-            intelligence lookups), we do not log your queries or store your results unless you
-            explicitly export them. We do not sell data, we do not build profiles, and we do not
-            track you across sessions. The whole point of these tools is to help you understand
-            and protect your privacy, not to undermine it.
+            IP lookups can be cached. A live scan saves your IP and browser signals, and a printable
+            copy may be stored separately. Automatic deletion is unconfirmed.
           </p>
           <p className="text-sm leading-relaxed text-zinc-400">
             If you have questions about our data practices, read our privacy policy or contact us

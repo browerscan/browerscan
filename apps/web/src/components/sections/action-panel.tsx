@@ -115,7 +115,7 @@ export function ActionPanel({ scanId, onRescan, isScanning, serverMeta }: Action
         <button
           type="button"
           onClick={handleRescan}
-          disabled={isScanning}
+          disabled={!onRescan || isScanning}
           className="flex w-full items-center justify-between rounded-xl border border-white/5 px-4 py-3 text-sm text-zinc-200 transition hover:border-amber-500/40 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-900"
         >
           {isScanning ? 'Scanning…' : actionLabel}

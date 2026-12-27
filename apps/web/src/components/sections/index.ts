@@ -1,8 +1,10 @@
-// Statically rendered dashboard sections. Lazy panels keep their own entry points.
 export { ActionPanel } from './action-panel';
 export { ConsistencyMatrix } from './consistency-matrix';
+export { HardwarePanel } from './hardware-panel';
 export { HealthRing } from './health-ring';
 export { IdentityPanel } from './identity-panel';
+export { LeakPanels } from './leak-panels';
+export { NetworkProtocols } from './network-protocols';
 export { RiskBoard } from './risk-board';
 export { ScanConsole } from './scan-console';
 export { ScanNotice } from './scan-notice';

@@ -1,38 +1,11 @@
 'use client';
 
-import { useState } from 'react';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 import { useLiveReport } from '@/lib/use-live-report';
 
 export default function PdfGenPage() {
   const { data: report } = useLiveReport();
-  const [generating, setGenerating] = useState(false);
-  const [generated, setGenerated] = useState(false);
-
-  async function generatePdf() {
-    if (!report) return;
-
-    setGenerating(true);
-    try {
-      const response = await fetch(`/api/scan/${report.meta.scan_id}/pdf`, {
-        method: 'POST'
-      });
-
-      if (response.ok) {
-        // Open the HTML report in new tab for printing
-        const html = await response.text();
-        const blob = new Blob([html], { type: 'text/html' });
-        const url = URL.createObjectURL(blob);
-        window.open(url, '_blank');
-        setGenerated(true);
-      }
-    } catch (error) {
-      console.error('PDF generation failed:', error);
-    } finally {
-      setGenerating(false);
-    }
-  }
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-10">
@@ -42,9 +15,22 @@ export default function PdfGenPage() {
         <p className="mt-4 text-xs uppercase tracking-[0.4em] text-zinc-500">BrowserScan Tools</p>
         <h1 className="text-3xl font-semibold text-zinc-50">PDF Report Generator</h1>
         <p className="mt-2 text-sm text-zinc-400">
-          Export your browser fingerprint analysis as a professional PDF report suitable for audits and documentation.
+          Open the printable version of a completed scan, then choose Save as PDF in your browser’s print dialog.
         </p>
       </div>
+
+      {!report && (
+        <section aria-labelledby="report-needed" className="space-y-3 rounded-2xl border border-zinc-700 bg-zinc-900/60 p-6">
+          <h2 id="report-needed" className="text-xl font-semibold">No live report in this tab</h2>
+          <p className="max-w-2xl text-sm leading-relaxed text-zinc-300">
+            Only a completed live scan can be printed. A demo cannot be exported.
+            Review the privacy notice before starting a scan, then return here in the same tab.
+          </p>
+          <Link href="/" className="inline-flex min-h-11 items-center rounded-lg bg-emerald-300 px-4 font-semibold text-zinc-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+            Review scan options
+          </Link>
+        </section>
+      )}
 
       {/* Report Preview Card */}
       {report && (
@@ -88,21 +74,19 @@ export default function PdfGenPage() {
             </div>
           </div>
 
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-            <button
-              onClick={generatePdf}
-              disabled={generating}
-              className="flex-1 rounded-xl border border-sky-500/40 bg-sky-500/10 py-3 text-sm font-medium text-sky-400 transition hover:bg-sky-500/20 disabled:opacity-50"
-            >
-              {generating ? 'Generating...' : 'Generate PDF Report'}
-            </button>
-          </div>
-
-          {generated && (
-            <p className="mt-4 text-center text-sm text-emerald-400">
-              Report opened in new tab. Use your browser&apos;s print function to save as PDF.
+          <form action={`/api/scan/${encodeURIComponent(report.meta.scan_id)}/pdf`} method="get" target="_blank" rel="noopener noreferrer" className="mt-6 space-y-3">
+            <p id="print-note" className="text-sm text-zinc-300">
+              Opens in a new tab. The printable copy includes your IP address, fingerprint and report ID.
+              A separate server copy may be kept.
             </p>
-          )}
+            <button
+              type="submit"
+              aria-describedby="print-note"
+              className="min-h-11 rounded-xl border border-sky-500/40 bg-sky-500/10 px-5 py-3 text-sm font-medium text-sky-300 hover:bg-sky-500/20"
+            >
+              Generate PDF Report
+            </button>
+          </form>
         </motion.div>
       )}
 
@@ -322,10 +306,9 @@ export default function PdfGenPage() {
             Data Privacy and Reports
           </h2>
           <p className="text-sm leading-relaxed text-zinc-400">
-            The PDF is generated locally in your browser. Your fingerprint data is not sent to external
-            servers for PDF rendering. When you save the PDF, it exists only on your device. We do not
-            retain copies of generated reports. The scan data used to create the report follows our
-            standard data retention policy: temporary storage for the duration of your session.
+            BrowserScan prepares a printable page from your saved report. Your browser saves the PDF
+            on your device. A separate copy of the printable page may remain on the server.
+            Automatic deletion is unconfirmed. <Link href="/knowledge/privacy" className="underline">Read about report access</Link>.
           </p>
           <p className="text-sm leading-relaxed text-zinc-400">
             Be mindful of who you share reports with. They contain detailed information about your

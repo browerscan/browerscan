@@ -1,4 +1,5 @@
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig } from '@playwright/test';
+import base from './playwright.config';
 
 // Inspect a prebuilt OpenNext artifact without connecting to production or a model.
 const port = Number(process.env.E2E_WORKER_PORT);
@@ -8,12 +9,12 @@ if (!Number.isInteger(port) || port < 1024 || port > 65535) {
 
 export default defineConfig({
   testDir: './tests/playwright',
-  testMatch: ['ai-chat.spec.ts', 'scan-flow.spec.ts', 'truthful-states.spec.ts', 'home.spec.ts'],
+  projects: base.projects,
+  testMatch: ['accessibility.spec.ts', 'ai-chat.spec.ts', 'scan-flow.spec.ts', 'truthful-states.spec.ts', 'home.spec.ts'],
   workers: 1,
   retries: 0,
   reporter: 'list',
   use: {
-    ...devices['Desktop Chrome'],
     baseURL: 'http://127.0.0.1:' + port
   },
   webServer: {

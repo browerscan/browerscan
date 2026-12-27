@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { tabToNextControl } from './keyboard';
 
 /**
  * Accessibility Tests for BrowserScan
@@ -72,15 +73,28 @@ test.describe('Accessibility: Keyboard Navigation', () => {
     expect(focusedElement).toBeTruthy();
   });
 
-  test('buttons are keyboard accessible', async ({ page }) => {
+  test('buttons are keyboard accessible', async ({ page, browserName }) => {
     await page.goto('/tools/port-scan');
 
-    // Find the scan button and check it can receive focus
-    const scanButton = page.getByRole('button', { name: /scan/i });
-    await scanButton.focus();
-
-    const isFocused = await scanButton.evaluate(el => el === document.activeElement);
-    expect(isFocused).toBe(true);
+    const requests: string[] = [];
+    page.on('request', r => {
+      if (r.url().includes('/api/tools/')) requests.push(r.method());
+    });
+    const input = page.getByRole('textbox', { name: 'Public IP address' });
+    const assess = page.getByRole('button', { name: 'Assess network', exact: true });
+    await input.fill('invalid address');
+    await tabToNextControl(page, browserName);
+    await expect(assess).toBeFocused();
+    await expect(assess).toHaveCSS('outline-style', 'solid');
+    await page.keyboard.press('Enter');
+    const error = page.getByRole('region', { name: 'Assess a public IP' }).getByRole('alert');
+    await expect(error).toHaveText(/Enter a valid IPv4 or IPv6 address/);
+    await expect(input).toHaveAttribute('aria-invalid', 'true');
+    await expect(input).toHaveAccessibleDescription(/Enter a valid IPv4 or IPv6 address/);
+    await input.fill('');
+    await expect(error).toHaveCount(0);
+    await expect(input).toHaveAttribute('aria-invalid', 'false');
+    expect(requests).toEqual([]);
   });
 
   test('links are keyboard accessible', async ({ page }) => {
@@ -128,16 +142,13 @@ test.describe('Accessibility: ARIA and Semantics', () => {
     await page.goto('/tools');
 
     const links = page.getByRole('link');
-    const count = await links.count();
-
-    for (let i = 0; i < Math.min(count, 10); i++) {
-      const link = links.nth(i);
-      const text = await link.textContent();
-      const ariaLabel = await link.getAttribute('aria-label');
-
-      // Link should have either text content or aria-label
-      expect(text || ariaLabel).toBeTruthy();
+    expect(await links.count()).toBeGreaterThan(10);
+    for (const link of await links.all()) {
+      await expect(link).toHaveAccessibleName(/\S/);
     }
+    const footer = page.getByRole('contentinfo');
+    await expect(footer.getByRole('link', { name: 'View BrowserScan source on GitHub' }))
+      .toHaveAttribute('href', 'https://github.com/browerscan/browerscan');
   });
 
   test('form inputs have labels', async ({ page }) => {
@@ -256,21 +267,20 @@ test.describe('Accessibility: Interactive Elements', () => {
     }
   });
 
-  test('links have sufficient size', async ({ page }) => {
+  test('links have sufficient size', async ({ page, browserName }) => {
     await page.goto('/tools');
 
+    await tabToNextControl(page, browserName);
+    const skip = page.getByRole('link', { name: 'Skip to main content' });
+    await expect(skip).toBeFocused();
+    await expect(skip).toBeInViewport({ ratio: 1 });
     const links = page.getByRole('link');
-    const count = await links.count();
-
-    for (let i = 0; i < Math.min(count, 5); i++) {
-      const link = links.nth(i);
-      if (await link.isVisible()) {
-        const box = await link.boundingBox();
-        if (box) {
-          expect(box.width).toBeGreaterThan(20);
-          expect(box.height).toBeGreaterThan(16);
-        }
-      }
+    expect(await links.count()).toBeGreaterThan(10);
+    for (const link of await links.all()) {
+      const box = await link.boundingBox();
+      const href = await link.getAttribute('href');
+      expect(box?.width, href ?? 'link width').toBeGreaterThanOrEqual(24);
+      expect(box?.height, href ?? 'link height').toBeGreaterThanOrEqual(24);
     }
   });
 });
