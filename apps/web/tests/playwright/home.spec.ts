@@ -48,7 +48,14 @@ test.describe('Tools Index Page', () => {
   });
 
   test('shows IP Lookup tool card', async ({ page }) => {
-    await expect(page.getByText('IP Lookup')).toBeVisible();
+    const tools = page.getByRole('navigation', { name: 'Security tools' });
+    const lookup = tools.getByRole('link', { name: 'IP Intelligence', exact: true });
+    await expect(lookup).toBeVisible();
+    await expect(lookup).toHaveAttribute('href', '/tools/ip-lookup');
+    await expect(lookup).toHaveAccessibleDescription(/geolocation, ASN/);
+    const shortcut = page.getByRole('contentinfo').getByRole('link', { name: 'IP Lookup', exact: true });
+    await expect(shortcut).toBeVisible();
+    await expect(shortcut).toHaveAttribute('href', '/tools/ip-lookup');
   });
 
   test('shows Leak Test tool card', async ({ page }) => {
@@ -71,11 +78,10 @@ test.describe('Tools Index Page', () => {
   });
 
   test('tool cards are clickable', async ({ page }) => {
-    const ipLookupCard = page.locator('a[href*="/tools/ip-lookup"]').first();
-    if (await ipLookupCard.isVisible()) {
-      await ipLookupCard.click();
-      await expect(page).toHaveURL(/\/tools\/ip-lookup/);
-    }
+    const tools = page.getByRole('navigation', { name: 'Security tools' });
+    await tools.getByRole('link', { name: 'IP Intelligence', exact: true }).click();
+    await expect(page).toHaveURL(/\/tools\/ip-lookup$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'IP Intelligence Lookup' })).toBeVisible();
   });
 });
 
