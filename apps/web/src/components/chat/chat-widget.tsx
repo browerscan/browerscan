@@ -6,15 +6,10 @@ import { ChatButton } from './chat-button';
 import { ChatWindow } from './chat-window';
 import { useChat } from '@/lib/use-chat';
 
-interface ChatWidgetProps {
-  /** Optional scan ID for contextual chat */
-  scanId?: string;
-}
-
-export function ChatWidget({ scanId }: ChatWidgetProps) {
+export function ChatWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [shouldPulse, setShouldPulse] = useState(false);
-  const chat = useChat({ scanId });
+  const chat = useChat();
 
   // Start pulse animation after 15 seconds
   useEffect(() => {
@@ -46,7 +41,6 @@ export function ChatWidget({ scanId }: ChatWidgetProps) {
             error={chat.error}
             onSendMessage={chat.sendMessage}
             onClose={handleClose}
-            scanId={scanId}
           />
         )}
       </AnimatePresence>

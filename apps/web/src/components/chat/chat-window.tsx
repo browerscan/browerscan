@@ -12,12 +12,11 @@ interface ChatWindowProps {
   error: Error | null;
   onSendMessage: (message: string) => Promise<void>;
   onClose: () => void;
-  scanId?: string;
 }
 
 const QUICK_START_QUESTIONS = [
-  'Analyze my browser fingerprint',
-  'How unique is my fingerprint?',
+  'How do I read a fingerprint report?',
+  'What makes a fingerprint unique?',
   'What are the biggest privacy risks?',
   'How can I improve my privacy?',
 ];
@@ -28,7 +27,6 @@ export function ChatWindow({
   error,
   onSendMessage,
   onClose,
-  scanId,
 }: ChatWindowProps) {
   const [input, setInput] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -61,7 +59,7 @@ export function ChatWindow({
 
   return (
     <motion.div
-      className="fixed bottom-6 right-6 z-50 flex h-[600px] w-[400px] max-w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-2xl border border-white/10 bg-zinc-900/95 shadow-2xl backdrop-blur-xl"
+      className="fixed bottom-6 right-6 z-50 flex h-[600px] max-h-[calc(100dvh-3rem)] w-[400px] max-w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-2xl border border-white/10 bg-zinc-900/95 shadow-2xl backdrop-blur-xl"
       initial={{ opacity: 0, scale: 0.95, y: 20 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -74,7 +72,7 @@ export function ChatWindow({
           <div>
             <h3 className="font-semibold text-zinc-100">AI Assistant</h3>
             <p className="text-xs text-zinc-400">
-              {scanId ? 'Analyzing your fingerprint' : 'Ask me anything'}
+              General guidance. Your report stays out of chat.
             </p>
           </div>
         </div>
@@ -144,6 +142,10 @@ export function ChatWindow({
 
       {/* Input */}
       <form onSubmit={handleSubmit} className="border-t border-white/10 p-4">
+        <p className="mb-2 text-xs text-zinc-300">
+          OpenRouter and its model provider receive your question and recent messages.
+          Leave out links, addresses and private details.
+        </p>
         <div className="flex gap-2">
           <input
             ref={inputRef}
@@ -151,7 +153,7 @@ export function ChatWindow({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask about your fingerprint..."
-            className="flex-1 rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm text-zinc-100 placeholder-zinc-500 transition focus:border-emerald-500/50 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            className="min-w-0 flex-1 rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-sm text-zinc-100 placeholder-zinc-500 transition focus:border-emerald-500/50 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
             disabled={isLoading}
             maxLength={2000}
           />

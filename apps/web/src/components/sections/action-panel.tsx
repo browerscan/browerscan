@@ -1,9 +1,10 @@
 'use client';
 
+import { ScanNotice } from '@/components/sections/scan-notice';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Card, CardTitle } from '@/components/ui/card';
-import type { ScanMeta } from '@browserscan/types';
+import { BEHAVIOR_HISTORY_PATH, type ScanMeta } from '@browserscan/types';
 
 interface ActionPanelProps {
   scanId?: string;
@@ -22,7 +23,7 @@ export function ActionPanel({ scanId, onRescan, isScanning, serverMeta }: Action
 
   useEffect(() => {
     let mounted = true;
-    fetch('/api/simulation/behavior/history')
+    fetch(BEHAVIOR_HISTORY_PATH)
       .then(async (res) => {
         if (!res.ok) throw new Error('history fetch failed');
         return res.json() as Promise<{ data?: Array<{ verdict?: string; human_probability?: number; timestamp?: number }> }>;
@@ -152,6 +153,7 @@ export function ActionPanel({ scanId, onRescan, isScanning, serverMeta }: Action
           <span className="text-sky-400" aria-hidden="true">→</span>
         </button>
 
+        <ScanNotice />
         {/* Re-Scan */}
         <button
           type="button"

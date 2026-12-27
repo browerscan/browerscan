@@ -2,11 +2,9 @@
 
 import { useState, useCallback } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import type { ChatMessage, ChatResponse } from '@browserscan/types';
+import { containsReportData, type ChatMessage, type ChatResponse } from '@browserscan/types';
 
 interface UseChatOptions {
-  /** Optional scan ID for context */
-  scanId?: string;
   /** Maximum messages to keep in history */
   maxHistory?: number;
 }
@@ -23,18 +21,21 @@ interface UseChatReturn {
  * Hook for managing AI chat state and API calls
  */
 export function useChat(options: UseChatOptions = {}): UseChatReturn {
-  const { scanId, maxHistory = 20 } = options;
+  const { maxHistory = 20 } = options;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
 
   const chatMutation = useMutation({
     mutationFn: async (message: string) => {
+      if (containsReportData(message)) {
+        throw new Error('Remove report links, IDs, addresses and scan data before sending.');
+      }
       const response = await fetch('/api/ai/chat', {
+        referrerPolicy: 'no-referrer',
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          scan_id: scanId,
           message,
-          history: messages.slice(-maxHistory), // Only send recent history
+          history: messages.slice(-maxHistory).filter((item) => !containsReportData(item.content)),
         }),
       });
 
@@ -73,7 +74,7 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
 
   const sendMessage = useCallback(async (message: string) => {
     if (!message.trim()) return;
-    await chatMutation.mutateAsync(message);
+    chatMutation.mutate(message);
   }, [chatMutation]);
 
   const clearMessages = useCallback(() => {

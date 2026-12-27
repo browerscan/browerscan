@@ -4,6 +4,7 @@
  */
 
 import { z } from 'zod';
+import { containsReportData } from '@browserscan/types';
 
 // ============================================
 // Scan Schemas
@@ -157,15 +158,18 @@ export function formatValidationError(
 // AI Chat Schemas
 // ============================================
 
+const chatText = (max: number) => z.string().trim().min(1).max(max)
+  .refine((value) => !containsReportData(value), 'Remove private report details before sending.');
+
 export const ChatMessageSchema = z.object({
-  role: z.enum(['user', 'assistant', 'system']),
-  content: z.string().min(1).max(10000),
+  role: z.enum(['user', 'assistant']),
+  content: chatText(10000),
   timestamp: z.number().int().positive(),
 });
 
 export const ChatRequestSchema = z.object({
-  scan_id: z.string().uuid().optional(),
-  message: z.string().min(1).max(2000), // Limit message length
+  // Zod strips legacy scan IDs and any other unlisted fields.
+  message: chatText(2000),
   history: z.array(ChatMessageSchema).max(20), // Limit history to 20 messages
 });
 

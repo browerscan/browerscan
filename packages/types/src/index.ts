@@ -156,6 +156,10 @@ export type ApiError = {
   };
 };
 
+/** The dashboard and Worker share these public behavior endpoints. */
+export const BEHAVIOR_PATH = '/api/simulation/behavior';
+export const BEHAVIOR_HISTORY_PATH = BEHAVIOR_PATH + '/history';
+
 // ============================================
 // AI Chat Types
 // ============================================
@@ -178,8 +182,6 @@ export type ChatMessage = {
  * Request payload for AI chat endpoint
  */
 export type ChatRequest = {
-  /** Optional scan ID to provide context */
-  scan_id?: string;
   /** User's message */
   message: string;
   /** Conversation history (last N messages) */
@@ -203,16 +205,13 @@ export type ChatResponse = {
   };
 };
 
-/**
- * Compact scan summary for LLM context
- */
-export type ChatContextSummary = {
-  scan_id: string;
-  trust_score: number;
-  grade: string;
-  verdict: string;
-  risk_flags: string[];
-  leak_status: string[];
-  consistency_issues: string[];
-  fingerprint_highlights: string[];
-};
+/** Stop direct pastes of report links, identifiers, addresses and exported fields. */
+export function containsReportData(text: string): boolean {
+  // Decode URL escapes without letting a stray percent sign hide the rest of a link.
+  const decoded = text.replace(/%([a-f\d]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  return /[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}/i.test(decoded)
+    || /\/(?:api\/scan\/|report(?:[/?#]|$)|tools\/pdf-gen[?#])/i.test(decoded)
+    || /\b(?:scan_id|report_blob|canvas_hash|fonts_hash|audio_hash|webrtc_ips|webgl_renderer|user_agent)["']?\s*[:=]/i.test(decoded)
+    || /\b(?:\d{1,3}\.){3}\d{1,3}\b/.test(decoded)
+    || /(?:[a-f\d]{0,4}:){3,}[a-f\d:]+|\b[a-f\d]{1,4}::[a-f\d]*\b|::[a-f\d]{1,4}\b/i.test(decoded);
+}

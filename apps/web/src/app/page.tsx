@@ -3,14 +3,17 @@
 import Script from 'next/script';
 import dynamic from 'next/dynamic';
 import { PageShell } from '@/components/layout/page-shell';
-import { ActionPanel } from '@/components/sections/action-panel';
-import { ConsistencyMatrix } from '@/components/sections/consistency-matrix';
-import { HealthRing } from '@/components/sections/health-ring';
-import { IdentityPanel } from '@/components/sections/identity-panel';
-import { RiskBoard } from '@/components/sections/risk-board';
-import { ScanConsole } from '@/components/sections/scan-console';
-import { ScoreSummary } from '@/components/sections/score-summary';
-import { SoftwarePanel } from '@/components/sections/software-panel';
+import {
+  ActionPanel,
+  ConsistencyMatrix,
+  HealthRing,
+  IdentityPanel,
+  RiskBoard,
+  ScanConsole,
+  ScanNotice,
+  ScoreSummary,
+  SoftwarePanel
+} from '@/components/sections';
 import { ChatWidget } from '@/components/chat/chat-widget';
 import { useLiveReport } from '@/lib/use-live-report';
 
@@ -205,9 +208,10 @@ export default function HomePage() {
             </h2>
             <p className="mt-2 max-w-2xl text-sm text-zinc-400">
               {activeError
-                ? 'BrowserScan did not generate a report, and no sample values have been substituted.'
+                ? 'The report could not be loaded. If a scan was interrupted, a record may still exist.'
                 : 'Start a scan to collect current browser and network evidence.'}
             </p>
+            <ScanNotice />
             <div className="mt-5 flex flex-wrap gap-3">
               <button
                 type="button"
@@ -389,7 +393,7 @@ export default function HomePage() {
         </section>
 
         {/* AI Chat Widget */}
-        {report && <ChatWidget scanId={report.meta.scan_id} />}
+        {report && <ChatWidget />}
       </PageShell>
     </>
   );

@@ -10,7 +10,7 @@ const createMockStatement = () => {
     first: async () => undefined,
     all: async () => ({ results: [] }),
     bind: (..._args: unknown[]) => statement,
-    run: async () => ({ success: true })
+    run: async () => ({ success: true, meta: { changes: 1 } })
   };
   return statement;
 };

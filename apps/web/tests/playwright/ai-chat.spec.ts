@@ -1,9 +1,13 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('AI Chat Widget', () => {
-  test('chat button appears immediately', async ({ page }) => {
-    await page.goto('/');
+  test.beforeEach(async ({ page }) => {
+    await Promise.all([page.waitForResponse('**/api/scan/latest'), page.goto('/')]);
+    await page.getByRole('button', { name: 'View labeled demo' }).click();
+    await expect(page.getByText('DEMO DATA', { exact: true })).toBeVisible();
+  });
 
+  test('chat button appears with the demo', async ({ page }) => {
     // Button should be visible
     const button = page.locator('button[aria-label="Open AI chat assistant"]');
     await expect(button).toBeVisible();
@@ -13,8 +17,6 @@ test.describe('AI Chat Widget', () => {
   });
 
   test('chat button starts pulsing after 15 seconds', async ({ page }) => {
-    await page.goto('/');
-
     const button = page.locator('button[aria-label="Open AI chat assistant"]');
     await expect(button).toBeVisible();
 
@@ -27,8 +29,6 @@ test.describe('AI Chat Widget', () => {
   });
 
   test('opens chat window on click', async ({ page }) => {
-    await page.goto('/');
-
     const button = page.locator('button[aria-label="Open AI chat assistant"]');
     await button.click();
 
@@ -41,61 +41,54 @@ test.describe('AI Chat Widget', () => {
   });
 
   test('quick-start questions are displayed', async ({ page }) => {
-    await page.goto('/');
-
     const button = page.locator('button[aria-label="Open AI chat assistant"]');
     await button.click();
 
     // All four quick-start questions should be visible
-    await expect(page.locator('text=Analyze my browser fingerprint')).toBeVisible();
-    await expect(page.locator('text=How unique is my fingerprint?')).toBeVisible();
+    await expect(page.locator('text=How do I read a fingerprint report?')).toBeVisible();
+    await expect(page.locator('text=What makes a fingerprint unique?')).toBeVisible();
     await expect(page.locator('text=What are the biggest privacy risks?')).toBeVisible();
     await expect(page.locator('text=How can I improve my privacy?')).toBeVisible();
   });
 
-  test('clicking quick-start question sends message', async ({ page }) => {
-    await page.goto('/');
-
-    const button = page.locator('button[aria-label="Open AI chat assistant"]');
-    await button.click();
-
-    // Click first quick-start question
-    await page.locator('text=Analyze my browser fingerprint').click();
-
-    // Quick-start questions should disappear
-    await expect(page.locator('text=Get started with a question:')).not.toBeVisible();
-
-    // Loading indicator should appear
-    await expect(page.locator('text=Thinking...')).toBeVisible({ timeout: 2000 });
+  test('keeps report identifiers and links out of chat', async ({ page }) => {
+    await page.getByRole('button', { name: 'Open AI chat assistant' }).click();
+    await expect(page.getByText(/OpenRouter and its model provider/)).toBeVisible();
+    const requests: string[] = [];
+    page.on('request', request => {
+      if (request.url().endsWith('/api/ai/chat')) requests.push(request.method());
+    });
+    const input = page.getByPlaceholder('Ask about your fingerprint...');
+    await input.fill('/report?id=' + crypto.randomUUID());
+    await page.getByRole('button', { name: 'Send message' }).click();
+    await expect(page.getByText(/Remove report links/)).toBeVisible();
+    expect(requests).toEqual([]);
   });
 
-  test('can type and send custom message', async ({ page }) => {
-    await page.goto('/');
+  test('sends only the chosen question and recent text', async ({ page }) => {
+    await page.getByRole('button', { name: 'Open AI chat assistant' }).click();
+    const panel = page.locator('div.fixed').filter({ hasText: 'General guidance.' });
+    await expect(panel).toHaveCSS('opacity', '1');
+    await panel.screenshot({ path: test.info().outputPath('chat.png') });
+    const question = 'How do I read a fingerprint report?';
+    const request = page.waitForRequest('**/api/ai/chat');
+    await page.getByRole('button', { name: question }).click();
+    const sent = await request;
+    expect(sent.postDataJSON()).toEqual({ message: question, history: [] });
+    // Chromium can expose an omitted Referer as an empty string.
+    expect((await sent.headerValue('referer')) ?? '').toBe('');
+  });
 
-    const button = page.locator('button[aria-label="Open AI chat assistant"]');
-    await button.click();
-
-    // Type custom message
-    const input = page.locator('input[placeholder="Ask about your fingerprint..."]');
-    await input.fill('What is my IP address?');
-
-    // Send button should be enabled
-    const sendButton = page.locator('button[aria-label="Send message"]');
-    await expect(sendButton).toBeEnabled();
-
-    // Click send
-    await sendButton.click();
-
-    // Input should be cleared
-    await expect(input).toHaveValue('');
-
-    // Loading indicator should appear
-    await expect(page.locator('text=Thinking...')).toBeVisible({ timeout: 2000 });
+  test('allows custom questions without attaching a report', async ({ page }) => {
+    await page.getByRole('button', { name: 'Open AI chat assistant' }).click();
+    const message = 'How does WebRTC work?';
+    await page.getByPlaceholder('Ask about your fingerprint...').fill(message);
+    const request = page.waitForRequest('**/api/ai/chat');
+    await page.getByRole('button', { name: 'Send message' }).click();
+    expect((await request).postDataJSON()).toEqual({ message, history: [] });
   });
 
   test('closes chat window on close button click', async ({ page }) => {
-    await page.goto('/');
-
     const button = page.locator('button[aria-label="Open AI chat assistant"]');
     await button.click();
 
@@ -114,8 +107,6 @@ test.describe('AI Chat Widget', () => {
   });
 
   test('input has max length validation', async ({ page }) => {
-    await page.goto('/');
-
     const button = page.locator('button[aria-label="Open AI chat assistant"]');
     await button.click();
 
@@ -126,8 +117,6 @@ test.describe('AI Chat Widget', () => {
   });
 
   test('send button is disabled when input is empty', async ({ page }) => {
-    await page.goto('/');
-
     const button = page.locator('button[aria-label="Open AI chat assistant"]');
     await button.click();
 
@@ -145,4 +134,39 @@ test.describe('AI Chat Widget', () => {
     await input.clear();
     await expect(sendButton).toBeDisabled();
   });
+});
+
+test('explains report access before the initial scan and rescan', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const scans: string[] = [];
+  page.on('request', request => {
+    if (/\/api\/scan\/(start|collect)$/.test(request.url())) scans.push(request.method());
+  });
+  const [response] = await Promise.all([page.goto('/'), page.waitForResponse('**/api/scan/latest')]);
+  expect(await response!.text()).toContain('Automatic deletion is unconfirmed');
+  const notice = page.getByText(/Starting a scan saves your IP address/);
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText('Anyone with the report ID');
+  await expect(notice).toContainText('There is no self-service deletion');
+  await expect(page.getByRole('button', { name: 'Start live scan' })).toBeVisible();
+  expect(await notice.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await notice.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('scan.png') });
+  await page.getByRole('button', { name: 'View labeled demo' }).click();
+  await expect(page.getByRole('button', { name: 'Start Scan' })).toBeVisible();
+  await expect(notice).toBeVisible();
+  await notice.getByRole('link').click();
+  await expect(page).toHaveURL(/\/knowledge\/privacy$/);
+  await expect(page.getByText(/Clearing browser data does not delete server records/)).toBeVisible();
+  await expect(page.getByText(/BrowserScan does not attach a report/)).toBeVisible();
+  await expect(page.locator('article')).not.toContainText(/30 days|7 days|never store it in plain text/i);
+  expect(await page.locator('article').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: test.info().outputPath('privacy.png'), fullPage: true });
+  expect(scans).toEqual([]);
+});
+
+test('rejects invalid chat before any provider call', async ({ request }) => {
+  const response = await request.post('/api/ai/chat', { data: { message: '', history: [] } });
+  expect(response.status()).toBe(400);
+  expect((await response.json()).error.code).toBe('VALIDATION_ERROR');
 });

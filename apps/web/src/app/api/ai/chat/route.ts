@@ -1,14 +1,13 @@
 import { NextResponse } from 'next/server';
 import { PUBLIC_WORKER_ORIGIN, HAS_PUBLIC_WORKER } from '@/lib/env.server';
 
-export const runtime = 'edge'; // Use edge runtime for low latency
-
+// OpenNext bundles this proxy in its main Worker with the default runtime.
 export async function POST(request: Request) {
   try {
-    const body = await request.json() as { message?: string; context?: unknown };
+    const body = await request.json().catch(() => null) as { message?: string; history?: unknown } | null;
 
     // Validate required fields
-    if (!body.message || typeof body.message !== 'string') {
+    if (typeof body?.message !== 'string' || !body.message.trim()) {
       return NextResponse.json({
         status: 'error',
         error: {
@@ -34,13 +33,14 @@ export async function POST(request: Request) {
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(body),
+      // Older clients can still send a report ID or context. Never relay either.
+      body: JSON.stringify({ message: body.message, history: body.history },
+        ['message', 'history', 'role', 'content', 'timestamp']),
     });
 
     const data = await response.json();
     return NextResponse.json(data, { status: response.status });
-  } catch (error) {
-    console.error('AI chat proxy error:', error);
+  } catch {
     return NextResponse.json({
       status: 'error',
       error: {

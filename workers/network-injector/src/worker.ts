@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-import type { ScanReport, NetworkSection, LeakStatus, HardwareFingerprint, SoftwareFingerprint, ChatContextSummary } from '@browserscan/types';
+import { BEHAVIOR_HISTORY_PATH, BEHAVIOR_PATH } from '@browserscan/types';
+import type { ScanReport, NetworkSection, LeakStatus, HardwareFingerprint, SoftwareFingerprint } from '@browserscan/types';
 import { calculateScore, addBotDeduction } from './services/scoring';
 import { extractCloudflareData } from './services/ip-intel';
 import { getIpIntel } from './services/ipbot';
@@ -20,7 +21,7 @@ import {
   type RecaptchaSimulation
 } from './services/simulation';
 import { performLeakTest, type LeakTestResult } from './services/leak-detector';
-import { generateChatResponse, buildScanContext, fetchScanReport } from './services/ai-chat';
+import { generateChatResponse } from './services/ai-chat';
 import {
   validateBody,
   validateQuery,
@@ -245,8 +246,8 @@ app.post('/api/scan/collect', scanRateLimit, validateBody(ClientFingerprintSchem
       consistency
     };
 
-    // Update database with complete report
-    await c.env.DB.prepare(`
+    // Only the first completion of a recent start can write a report.
+    const result = await c.env.DB.prepare(`
       UPDATE scans SET
         trust_score = ?1,
         trust_grade = ?2,
@@ -256,7 +257,7 @@ app.post('/api/scan/collect', scanRateLimit, validateBody(ClientFingerprintSchem
         has_webrtc_leak = ?6,
         is_bot = ?7,
         report_blob = ?8
-      WHERE id = ?9
+      WHERE id = ?9 AND report_blob IS NULL AND created_at >= ?10
     `).bind(
       scoreCard.total,
       scoreCard.grade,
@@ -266,8 +267,16 @@ app.post('/api/scan/collect', scanRateLimit, validateBody(ClientFingerprintSchem
       webrtcLeak.status === 'LEAK' ? 1 : 0,
       body.is_webdriver || body.is_headless ? 1 : 0,
       JSON.stringify(report),
-      scan_id
+      scan_id,
+      Math.floor(Date.now() / 1000) - 600
     ).run();
+
+    if (!result.success) {
+      return c.json({ status: 'error', message: 'Failed to save scan' }, 500);
+    }
+    if (result.meta?.changes !== 1) {
+      return c.json({ status: 'error', message: 'Scan is already complete, expired or unknown' }, 409);
+    }
 
     return c.json({ status: 'ok', data: report });
   } catch (error) {
@@ -565,7 +574,7 @@ app.post('/api/simulation/recaptcha', toolRateLimit, validateBody(RecaptchaSimul
 /**
  * Analyze behavioral telemetry data
  */
-app.post('/api/simulation/behavior', toolRateLimit, validateBody(BehaviorSessionSchema), async (c) => {
+app.post(BEHAVIOR_PATH, toolRateLimit, validateBody(BehaviorSessionSchema), async (c) => {
   try {
     const body = getValidatedBody<BehaviorSessionInput>(c);
 
@@ -632,7 +641,7 @@ app.post('/api/simulation/behavior', toolRateLimit, validateBody(BehaviorSession
 /**
  * Get behavior session history (for dashboard)
  */
-app.get('/api/simulation/behavior/history', async (c) => {
+app.get(BEHAVIOR_HISTORY_PATH, async (c) => {
   try {
     const ip = c.req.header('cf-connecting-ip') || 'unknown';
     const ipHash = hashIp(ip, 'behavior-salt');
@@ -802,7 +811,6 @@ function getServiceName(port: number): string {
 app.post('/api/ai/chat', strictRateLimit, validateBody(ChatRequestSchema), async (c) => {
   try {
     const body = getValidatedBody<ChatRequestInput>(c);
-    const { scan_id, message, history } = body;
 
     // Check if API key is configured
     if (!c.env.OPENROUTER_API_KEY) {
@@ -815,24 +823,7 @@ app.post('/api/ai/chat', strictRateLimit, validateBody(ChatRequestSchema), async
       }, 503);
     }
 
-    // Fetch scan context if scan_id provided
-    let context: ChatContextSummary | undefined;
-    if (scan_id) {
-      const report = await fetchScanReport(scan_id, c.env.DB);
-      if (report) {
-        context = buildScanContext(report);
-      } else {
-        console.warn(`Scan ${scan_id} not found, proceeding without context`);
-      }
-    }
-
-    // Generate AI response
-    const result = await generateChatResponse(
-      message,
-      history,
-      c.env.OPENROUTER_API_KEY,
-      context
-    );
+    const result = await generateChatResponse(body, c.env.OPENROUTER_API_KEY);
 
     return c.json({
       status: 'ok',
@@ -842,8 +833,6 @@ app.post('/api/ai/chat', strictRateLimit, validateBody(ChatRequestSchema), async
       }
     });
   } catch (error) {
-    console.error('ai/chat error:', error);
-
     // Provide user-friendly error messages
     const errorMessage = error instanceof Error
       ? (error.message.includes('OpenRouter')
