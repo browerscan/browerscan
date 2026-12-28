@@ -2,10 +2,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ScanDashboard } from '@/components/sections/scan-dashboard';
 import { SITE_URL } from '@/lib/env.server';
-import { brand, guide, homeTitle, overview, updated } from '@/lib/scan-guide';
+import { brand, guide, homeTitle, updated } from '@/lib/scan-guide';
 
 const home = SITE_URL + '/';
-const description = 'Check this browser’s fingerprint and trust score, or explore a demo without saving a scan. Learn who can access a report before you start.';
+const description = 'See and copy your public IP address. Check your connection, start a browser fingerprint scan or explore a labeled demo.';
 
 export const metadata: Metadata = {
   title: { absolute: homeTitle },
@@ -32,19 +32,15 @@ const schema = {
 
 export default function HomePage() {
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 sm:py-12">
+    <div className="mx-auto w-full max-w-7xl space-y-2 px-4 pb-10 pt-2 sm:space-y-4 sm:pt-4">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }} />
-      <header className="space-y-3">
-        <h1 className="text-3xl font-semibold tracking-tight text-zinc-50 sm:text-4xl">Browser Fingerprint &amp; Trust Score</h1>
-        <p className="max-w-3xl leading-relaxed text-zinc-300">{overview}</p>
-      </header>
       <noscript>
-        <p>Live scans and interactive demos require JavaScript. Read the guide below or open the <a href="/index.md" className="underline">Markdown guide</a>.</p>
+        <p>To see your public IP, start a scan or view the demo, turn on JavaScript. Read the guide below or open the <a href="/index.md" className="underline">Markdown guide</a>.</p>
       </noscript>
       <ScanDashboard />
       <section aria-labelledby="guide" className="border-t border-zinc-800 pt-7">
         <div className="mb-6 flex flex-wrap items-baseline justify-between gap-3">
-          <h2 id="guide" className="text-2xl font-semibold">Browser fingerprint guide</h2>
+          <h2 id="guide" className="scroll-mt-24 text-2xl font-semibold">Browser fingerprint guide</h2>
           <a href="/index.md" className="text-sm text-emerald-300 underline underline-offset-4" type="text/markdown">Read as Markdown</a>
         </div>
         <div className="grid gap-x-12 gap-y-6 sm:grid-cols-2">

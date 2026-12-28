@@ -11,7 +11,7 @@ interface IdentityPanelProps {
 }
 
 const identityEntries: Array<{ key: keyof ScanIdentity; label: string; copyable?: boolean }> = [
-  { key: 'ip', label: 'IP Address', copyable: true },
+  { key: 'ip', label: 'IP at scan time', copyable: true },
   { key: 'asn', label: 'ASN', copyable: true },
   { key: 'location', label: 'Location', copyable: true },
   { key: 'browser', label: 'Browser', copyable: true },
@@ -66,10 +66,10 @@ export function IdentityPanel({ identity }: IdentityPanelProps) {
 
   return (
     <Card className="col-span-1 space-y-4 md:col-span-2">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <CardTitle>Identity</CardTitle>
         <div className="flex items-center gap-3">
-          <span className="text-xs text-zinc-500">Digital fingerprint snapshot</span>
+          <span className="hidden text-xs text-zinc-400 lg:block">Digital fingerprint snapshot</span>
           <button
             onClick={handleCopyAll}
             className="flex items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-800/50 px-2 py-1 text-xs text-zinc-400 transition-colors hover:border-zinc-600 hover:bg-zinc-800 hover:text-zinc-300"
@@ -107,7 +107,7 @@ export function IdentityPanel({ identity }: IdentityPanelProps) {
                 handleCopy(key, identity[key]);
               }
             }}
-            aria-label={copyable ? `Copy ${label}: ${identity[key]}` : undefined}
+            aria-label={key === 'ip' && !revealedIp ? 'Reveal IP at scan time' : `Copy ${label}: ${identity[key]}`}
           >
             <div className="flex items-center justify-between">
               <p className="text-[11px] uppercase tracking-[0.3em] text-zinc-500">{label}</p>
@@ -132,9 +132,9 @@ export function IdentityPanel({ identity }: IdentityPanelProps) {
             </div>
             <p className={cn(
               'mt-1.5 font-mono text-lg text-zinc-100 transition-all',
-              key === 'ip' && !revealedIp && 'select-none blur-sm hover:blur-0'
+              key === 'ip' && !revealedIp && 'text-zinc-400'
             )}>
-              {identity[key]}
+              {key === 'ip' && !revealedIp ? 'Reveal address' : identity[key]}
             </p>
           </div>
         ))}

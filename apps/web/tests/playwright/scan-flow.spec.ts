@@ -8,7 +8,7 @@ test.describe('Public scan flow', () => {
       if (new URL(request.url()).pathname.startsWith('/api/')) requests.push(request.method());
     });
     await page.goto('/');
-    await expect(page.locator('h1')).toContainText('Trust Score');
+    await expect(page.locator('h1')).toHaveText('Your public IP address');
     await expect(page.getByRole('button', { name: 'Start live scan' })).toBeEnabled();
     await expect(page.getByRole('region', { name: 'Trust score visualization' })).toHaveCount(0);
     await page.getByRole('button', { name: 'View labeled demo' }).click();
@@ -91,6 +91,8 @@ test.describe('Error Handling', () => {
       await context.setOffline(false);
     }
     await expect(offline).toHaveCount(0);
+    await expect(page.getByText('Refresh to check your IP')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Copy IP' })).toBeDisabled();
     await expect(start).toBeEnabled();
     expect(calls).toEqual([]);
   });
@@ -142,8 +144,19 @@ test.describe('Accessibility in Scan Flow', () => {
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/#main-content$/);
     await expect(main).toBeFocused();
-    await tabToNextControl(page, browserName);
-    await expect(main.getByRole('link', { name: 'How reports are shared and kept' })).toBeFocused();
+    const copy = main.getByRole('button', { name: 'Copy IP' });
+    const sequence = [
+      ...(await copy.isEnabled() ? [copy, main.getByRole('button', { name: 'Hide IP' })] : []),
+      main.getByRole('button', { name: 'Refresh IP' }),
+      main.getByRole('link', { name: 'IP Lookup' }),
+      main.getByRole('link', { name: 'Leak test' }),
+      main.getByRole('link', { name: 'How reports are shared and kept' }),
+      main.getByRole('button', { name: 'Start live scan' })
+    ];
+    for (const control of sequence) {
+      await tabToNextControl(page, browserName);
+      await expect(control).toBeFocused();
+    }
 
     await skip.focus();
     await skip.click();

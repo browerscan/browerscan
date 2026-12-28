@@ -9,7 +9,7 @@ test.describe('BrowserScan Homepage', () => {
     // Check H1 is present
     const h1 = page.locator('h1');
     await expect(h1).toBeVisible();
-    await expect(h1).toContainText('Trust Score');
+    await expect(h1).toHaveText('Your public IP address');
   });
 
   test('displays dashboard panels', async ({ page }) => {

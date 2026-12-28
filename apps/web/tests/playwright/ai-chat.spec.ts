@@ -150,9 +150,9 @@ test('explains report access before the initial scan and rescan', async ({ page 
   await expect(notice).toContainText('There is no self-service deletion');
   await expect(page.getByRole('button', { name: 'Start live scan' })).toBeVisible();
   expect(await notice.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await expect(page.getByText(/The demo makes no measurements/)).toBeInViewport();
-  await expect(page.getByRole('button', { name: 'View labeled demo' })).toBeInViewport();
-  await page.screenshot({ path: test.info().outputPath('scan.png') });
+  await expect(page.getByText(/The demo makes no measurements/)).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'View labeled demo' })).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ mask: [page.locator('[data-private]')], path: test.info().outputPath('scan.png') });
   await page.getByRole('button', { name: 'View labeled demo' }).click();
   await expect(page.getByRole('button', { name: 'Start Scan' })).toBeVisible();
   await expect(page.getByText(/Start Scan measures this browser/)).toBeVisible();
@@ -179,6 +179,9 @@ test('public guide and safe choices work without client scripts', async ({ brows
   try {
     await page.goto('/');
     await expect(page.getByRole('button', { name: 'Start live scan' })).toBeDisabled();
+    await expect(page.getByRole('heading', { name: 'Your public IP address' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Copy IP' })).toBeDisabled();
+    await expect(page.locator('[data-private="ip"]')).toHaveCount(0);
     await expect(page.getByText(/An assistant can explain/)).toBeVisible();
     await expect(page.getByText(/Automatic deletion is unconfirmed/)).toBeVisible();
     await expect(page.getByText(/The demo makes no measurements/)).toBeVisible();
@@ -207,7 +210,7 @@ test('discovery and first render agree on identity, privacy and canonical URLs',
   expect(graph.filter((entity: { '@type': string }) => entity['@type'] === 'WebSite')).toEqual([
     expect.objectContaining({ name: 'BrowserScan', url: 'https://browserscan.org/' })
   ]);
-  await page.screenshot({ path: test.info().outputPath('desktop.png') });
+  await page.screenshot({ mask: [page.locator('[data-private]')], path: test.info().outputPath('desktop.png') });
   for (const [path, mime, words] of [
     ['/llms.txt', 'text/plain', '# BrowserScan'],
     ['/index.md', 'text/markdown', 'The demo makes no measurements'],

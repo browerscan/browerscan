@@ -21,6 +21,11 @@ export default function PrivacyPage() {
         <p>
           Cloudflare hosts BrowserScan and receives your IP address, request headers and the pages
           you visit. Opening the dashboard does not request a saved report or start a scan.
+          With JavaScript enabled, the dashboard requests your public IP once from Cloudflare on
+          this site. Refresh IP repeats that request. The page keeps the address, estimated exit
+          country, connection protocols and broad browser labels in memory. This check does not
+          contact an IP lookup provider or save a report. Hide IP conceals the dashboard address
+          and saved details. It does not clear your clipboard or change a saved report.
         </p>
       </header>
       <section className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-5">

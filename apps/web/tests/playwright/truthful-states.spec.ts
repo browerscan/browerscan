@@ -3,12 +3,27 @@ import { test, expect } from '@playwright/test';
 test.describe('Truthful report states', () => {
   test('the initial dashboard shows no result or automatic IP lookup', async ({ page }) => {
     const calls: string[] = [];
+    const traces: string[] = [];
     page.on('request', r => {
-      if (r.url().includes('/api/scan/')) calls.push(r.method());
+      const url = new URL(r.url());
+      if (url.pathname.startsWith('/api/')) calls.push(r.method());
+      if (url.pathname === '/cdn-cgi/trace') traces.push(r.method() + url.search);
     });
     await page.goto('/');
     await expect(page.getByRole('button', { name: 'Start live scan' })).toBeEnabled();
     await expect(page.getByRole('region', { name: 'Trust score visualization' })).toHaveCount(0);
+    await expect(page.getByText('IP unavailable', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Copy IP' })).toBeDisabled();
+    await expect(page.getByRole('region', { name: 'Scan console' })).toContainText('Not checked');
+    await page.getByRole('button', { name: 'View labeled demo' }).click();
+    await expect(page.getByText('Your public IP address')).toHaveCount(0);
+    await expect(page.getByText('Human', { exact: true })).toHaveCount(0);
+    await expect(page.getByText(/Resolver path not observed/)).toBeVisible();
+    await page.getByRole('button', { name: 'Close demo' }).click();
+    expect(traces).toEqual(['GET']);
+    await page.getByRole('button', { name: 'Refresh IP' }).click();
+    await expect(page.getByText('IP unavailable', { exact: true })).toBeVisible();
+    expect(traces).toEqual(['GET', 'GET']);
     expect(calls).toEqual([]);
   });
 

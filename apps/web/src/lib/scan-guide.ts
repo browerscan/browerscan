@@ -1,11 +1,19 @@
 export const brand = 'BrowserScan';
-export const homeTitle = 'BrowserScan — Check your browser fingerprint and trust score';
-export const overview = 'BrowserScan is an independent tool for checking browser fingerprints, network signals and WebRTC leaks.';
+export const homeTitle = 'BrowserScan — Public IP, browser fingerprint and trust score';
+export const overview = 'BrowserScan shows the public IP your browser uses to reach this site. A separate live scan checks browser fingerprints, network signals and WebRTC leaks.';
 export const updated = '2026-12-28';
-export const scanNotice = 'Starting a scan saves your IP address and browser fingerprint. IP lookup and WebRTC services also receive your IP. Anyone with the report ID can read the full report. An IP address cannot recover a report. Automatic deletion is unconfirmed. There is no self-service deletion.';
-export const demoNotice = 'Explore an example with sample values. The demo makes no measurements, opens no saved report and creates no scan record.';
+export const scanNotice = 'Starting a scan saves your IP address and browser fingerprint. It sends signals to BrowserScan and your IP to lookup and WebRTC services. Anyone with the report ID or link can read the full report. Automatic deletion is unconfirmed. There is no self-service deletion.';
+export const demoNotice = 'The demo makes no measurements. Sample data only.';
 
 export const guide = [
+  {
+    title: 'What does this IP show?',
+    text: 'Your browser asks this site’s Cloudflare edge for the address it sees. The page keeps the reading in memory. Copy IP copies just the address. Hide IP conceals it on this dashboard. After switching networks or VPNs, choose Refresh IP. A failed check tells you nothing about your current address.'
+  },
+  {
+    title: 'Why do I see only one address?',
+    text: 'The request used either IPv4 or IPv6. It cannot tell you whether the other one works. HTTP and TLS describe this connection. Browser and platform labels come from the request header and can be inaccurate. IP Lookup sends an address to a provider only when you submit the form.'
+  },
   {
     title: 'Which option should I choose?',
     text: 'Choose View labeled demo to learn how the report works. For your own results, open this page in the browser you want to check. Choose Start live scan only if you agree to send and save the data described above. You can read this guide without JavaScript. The interactive options require JavaScript.'

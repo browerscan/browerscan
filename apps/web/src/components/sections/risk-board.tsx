@@ -1,35 +1,7 @@
 import { StatusDot } from '@/components/ui/status-dot';
 import { cn } from '@/lib/utils';
 import type { ScanReport } from '@browserscan/types';
-
-const riskItems = (
-  report: ScanReport
-): Array<{ label: string; description: string; status: string; tone: 'safe' | 'risk' | 'warn' }> => [
-  {
-    label: 'WebRTC Leak',
-    description: report.network.leaks.webrtc.status === 'LEAK' ? `${report.network.leaks.webrtc.ip} (${report.network.leaks.webrtc.region})` : 'No leak detected',
-    status: report.network.leaks.webrtc.status,
-    tone: report.network.leaks.webrtc.status === 'LEAK' ? 'risk' : 'safe'
-  },
-  {
-    label: 'Proxy Detection',
-    description: report.network.risk.is_proxy ? 'Proxy signature detected' : 'No proxy signals',
-    status: report.network.risk.is_proxy ? 'Detected' : 'Clear',
-    tone: report.network.risk.is_proxy ? 'warn' : 'safe'
-  },
-  {
-    label: 'Timezone Consistency',
-    description: report.consistency.timezone_check.evidence,
-    status: report.consistency.timezone_check.status,
-    tone: report.consistency.timezone_check.status === 'FAIL' ? 'risk' : 'warn'
-  },
-  {
-    label: 'Bot Posture',
-    description: report.network.risk.is_tor ? 'TOR indicator present' : 'Human-like behavior',
-    status: report.network.risk.is_tor ? 'TOR' : 'Human',
-    tone: report.network.risk.is_tor ? 'risk' : 'safe'
-  }
-];
+import { riskItems } from '@/lib/network-evidence';
 
 interface RiskBoardProps {
   report: ScanReport;
@@ -43,13 +15,13 @@ export function RiskBoard({ report, className }: RiskBoardProps) {
         <p className="text-xs uppercase tracking-[0.4em] text-rose-300">Risk Board</p>
         <div className="mt-4 grid gap-4">
           {riskItems(report).map((item) => (
-            <div key={item.label} className="flex items-center justify-between rounded-xl border border-white/5 bg-black/30 p-4">
-              <div>
+            <div key={item.label} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/5 bg-black/30 p-3">
+              <div className="min-w-0 flex-[1_1_14rem]">
                 <p className="text-sm font-semibold text-zinc-200">{item.label}</p>
-                <p className="text-xs text-zinc-500">{item.description}</p>
+                <p className="text-xs text-zinc-400">{item.description}</p>
               </div>
               <div className="flex items-center gap-2 text-sm text-zinc-400">
-                <StatusDot tone={item.tone} />
+                <StatusDot tone={item.tone} label={item.status} animated={false} />
                 {item.status}
               </div>
             </div>
