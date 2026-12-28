@@ -46,7 +46,7 @@ export function Header() {
         <Link href="/" className="flex items-center gap-2">
           <Image src="/favicon.svg" alt="" width={32} height={32} className="h-8 w-8" />
           <div className="flex flex-col">
-            <span className="font-mono text-sm font-semibold text-zinc-100">BrowserScan</span>
+            <span className="font-mono text-sm font-semibold text-zinc-100">BrowserScan.org</span>
             <span className="text-[10px] text-zinc-500 hidden sm:block">Browser Trust Analysis</span>
           </div>
         </Link>
