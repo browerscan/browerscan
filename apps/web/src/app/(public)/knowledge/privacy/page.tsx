@@ -86,8 +86,14 @@ export default function PrivacyPage() {
           These settings do not determine how long providers keep their own logs.
         </p>
         <p>
-          The behavior lab can send pointer movements, timing and keys pressed while recording.
-          Avoid typing sensitive information. Lab summaries can include a hash of your IP in D1.
+          In the behavior lab, Run Server Analysis sends recorded events, which can include pointer
+          movements, scrolls, timing and keys pressed. Avoid typing sensitive information.
+          BrowserScan can save a summary including the session ID, time, scores, event count
+          and a hash of your IP in D1. The page shows the current analysis only.
+          A shared IP cannot prove ownership, so the history address returns an empty list.
+          Resetting the display or seeing an empty list does not mean records were deleted.
+        </p>
+        <p>
           Turnstile sends a verification token and your IP to Cloudflare.
         </p>
       </section>

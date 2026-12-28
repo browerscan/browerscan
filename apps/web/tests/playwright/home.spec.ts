@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { BEHAVIOR_HISTORY_PATH } from '@browserscan/types';
 test.describe('BrowserScan Homepage', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
@@ -188,9 +189,38 @@ test.describe('PDF Generator Tool', () => {
 });
 
 test.describe('Simulation Pages', () => {
-  test('behavior simulation page loads', async ({ page }) => {
+  test('behavior simulation page loads without reading past sessions', async ({ page }) => {
+    const requests: string[] = [];
+    page.on('request', request => {
+      if (new URL(request.url()).pathname.startsWith('/api/')) requests.push(request.method());
+    });
+    await page.goto('/simulation');
+    await expect(page.getByText(/Run Server Analysis sends recorded events/)).toBeVisible();
     await page.goto('/simulation/behavior');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const analyze = page.getByRole('button', { name: 'Run Server Analysis' });
+    await expect(analyze).toBeDisabled();
+    await expect(analyze).toHaveAccessibleDescription(/A summary can be stored/);
+    await expect(page.getByText(/It does not look up past sessions by IP/)).toBeVisible();
+    await expect(page.getByText('Server Analysis Result', { exact: true })).toHaveCount(0);
+    await page.getByRole('link', { name: 'Privacy details' }).click();
+    await expect(page.getByText(/the history address returns an empty list/)).toBeVisible();
+    expect(requests).toEqual([]);
+  });
+
+  test('the local web history handler returns no rows or cacheable response', async ({ request, baseURL }) => {
+    expect(new URL(baseURL!).hostname).toBe('127.0.0.1');
+    for (const address of ['192.0.2.8', '192.0.2.8']) {
+      const history = await request.get(BEHAVIOR_HISTORY_PATH, {
+        headers: { 'cf-connecting-ip': address }
+      });
+      expect(history.status()).toBe(200);
+      expect(await history.json()).toEqual({ status: 'ok', data: [] });
+      const cache = history.headers()['cache-control'].split(',').map(value => value.trim());
+      expect(cache).toEqual(expect.arrayContaining(['private', 'no-store']));
+      expect(cache.some(value => /^(public|s-maxage|immutable)\b/.test(value))).toBe(false);
+      expect(history.headers()['x-robots-tag']).toContain('noindex');
+    }
   });
 
   test('recaptcha simulation page loads', async ({ page }) => {

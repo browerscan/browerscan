@@ -598,31 +598,10 @@ app.post(BEHAVIOR_PATH, toolRateLimit, validateBody(BehaviorSessionSchema), asyn
   }
 });
 
-/**
- * Get behavior session history (for dashboard)
- */
-app.get(BEHAVIOR_HISTORY_PATH, async (c) => {
-  try {
-    const ip = c.req.header('cf-connecting-ip') || 'unknown';
-    const ipHash = hashIp(ip, 'behavior-salt');
-
-    const results = await c.env.DB.prepare(`
-      SELECT id, timestamp, verdict, human_probability, bot_probability, event_count
-      FROM behavior_sessions
-      WHERE ip_hash = ?
-      ORDER BY timestamp DESC
-      LIMIT 10
-    `).bind(ipHash).all();
-
-    return c.json({
-      status: 'ok',
-      data: results.results || []
-    });
-  } catch (error) {
-    console.error('behavior/history error:', error);
-    return c.json({ status: 'ok', data: [] });
-  }
-});
+// A shared IP hash cannot establish session ownership. Keep the public shape without a lookup.
+app.get(BEHAVIOR_HISTORY_PATH, () =>
+  Response.json({ status: 'ok', data: [] }, { headers: reportHeaders })
+);
 
 // ============================================
 // Leak Test Endpoints

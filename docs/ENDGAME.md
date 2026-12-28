@@ -59,6 +59,17 @@ behavior behind it instead.
   Do not promise revocation, ownership recovery or a retention deadline
   without verified controls.
 
+## Behavior history decision (2026-12-28)
+
+Keep the GET history route under `/api/simulation/behavior` on both hosts.
+The live UI reads the result of its own explicit analysis POST into page
+memory. It has no history caller. A shared IP hash cannot identify a session
+owner, so both history handlers return HTTP 200 with `{"status":"ok","data":[]}`
+and private, no-store and noindex headers. No D1 query, forwarding or write
+is permitted on that read. Empty history does not indicate deletion.
+The analysis request, session result, stored summary, and all other labs and
+report paths are unchanged. No migration or cleanup is required.
+
 ## Change procedure
 
 1. If a change touches anything above, state the decision and the migration

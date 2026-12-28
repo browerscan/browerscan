@@ -51,8 +51,9 @@ export default function SimulationIndexPage() {
         className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4"
       >
         <p className="text-sm text-amber-400">
-          <span className="font-semibold">Lab Environment</span> — These simulations run locally in your browser.
-          No data is sent to external servers. Use these tools to understand how detection systems work.
+          <span className="font-semibold">Before you start</span> · The behavior lab shows your current
+          session. Run Server Analysis sends recorded events to BrowserScan and can save a summary.
+          Avoid typing sensitive information while recording.
         </p>
       </motion.div>
 
@@ -268,7 +269,7 @@ export default function SimulationIndexPage() {
             If you are testing your own security posture, you need to know what detection systems
             see. Our simulation tools let you experiment with different score thresholds, test
             token verification flows, and observe behavioral analysis in a safe sandbox environment.
-            No external data is sent. Everything runs locally in your browser.
+            Review the data notice in each lab before using a server-backed action.
           </p>
           <p className="text-sm leading-relaxed text-zinc-400">
             Security researchers use these simulations to understand detection mechanisms. Penetration
@@ -372,11 +373,9 @@ export default function SimulationIndexPage() {
             detection.
           </p>
           <p className="text-sm leading-relaxed text-zinc-400">
-            All of these tools run locally in your browser. We are not sending your data anywhere.
-            We are not building profiles on you. We are giving you the same visibility that
-            detection systems have, so you can understand and improve your security posture.
-            Pick a simulation above and start experimenting. The best defense is understanding
-            the offense.
+            The behavior lab does not retrieve earlier sessions from a shared IP address.
+            An empty history does not mean server records have been deleted.
+            <Link href="/knowledge/privacy" className="ml-1 underline">Read about data handling</Link>.
           </p>
         </div>
       </section>

@@ -467,8 +467,8 @@ export default function BehaviorSimPage() {
         </p>
         <h1 className="text-3xl font-semibold text-zinc-50">Behavioral Telemetry Analysis</h1>
         <p className="mt-2 text-sm text-zinc-400">
-          Move your cursor, click, type, and scroll to generate behavioral data.
-          Real-time entropy calculation detects human vs automated patterns.
+          Explore pointer, click and scroll patterns in this session. While recording, the page
+          can also capture keys you press. Avoid typing sensitive information.
         </p>
       </div>
 
@@ -569,6 +569,12 @@ export default function BehaviorSimPage() {
         </AnimatePresence>
       </div>
 
+      <p id="behavior-data" className="text-sm leading-relaxed text-zinc-300">
+        Run Server Analysis sends this session’s recorded events to BrowserScan.
+        A summary can be stored with a hash of your IP address.
+        <Link className="ml-1 text-emerald-300 underline" href="/knowledge/privacy">Privacy details</Link>
+      </p>
+
       {/* Action Buttons */}
       <div className="flex gap-3">
         <button
@@ -578,6 +584,7 @@ export default function BehaviorSimPage() {
           Reset Canvas
         </button>
         <button
+          aria-describedby="behavior-data"
           onClick={submitAnalysis}
           disabled={isAnalyzing || eventsRef.current.length < 5}
           className="flex-1 rounded-xl border border-emerald-600 bg-emerald-600/20 py-3 text-sm font-medium text-emerald-400 transition hover:bg-emerald-600/30 disabled:cursor-not-allowed disabled:opacity-50"
@@ -947,9 +954,9 @@ export default function BehaviorSimPage() {
             verify whether your scripts exhibit human-like behavior.
           </p>
           <p className="text-sm leading-relaxed text-zinc-400">
-            We do not store or transmit your behavioral data. The analysis happens locally in your browser.
-            The server analysis option sends events to our worker for entropy calculations but does not log
-            or retain the data. This is a privacy tool at its core - we practice what we preach.
+            This page shows the result of your current analysis. It does not look up past sessions
+            by IP. Reset Canvas clears the local display. It does not delete saved summaries.
+            Automatic deletion is unconfirmed.
           </p>
         </div>
 
