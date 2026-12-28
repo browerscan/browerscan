@@ -78,6 +78,10 @@ export const LeakTestSchema = z.object({
 
 export type LeakTestInput = z.infer<typeof LeakTestSchema>;
 
+export const DnsReportSchema = z.object({
+  observations: z.array(z.object({ token: z.string().regex(/^[a-z2-7]{24}$/), resolver: z.string().ip() })).min(1).max(50)
+});
+
 export const WebRTCCheckSchema = z.object({
   webrtc_ips: z.array(z.string()),
 });

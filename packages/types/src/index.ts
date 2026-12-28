@@ -63,6 +63,21 @@ export type LeakTelemetry = {
   dns: { status: LeakStatus; servers: string[] };
 };
 
+export type DnsResolver = {
+  ip: string;
+  operator?: string;
+  country?: string;
+  relation: 'same-network' | 'public-service' | 'other-network' | 'unknown';
+};
+
+/** Result of the DNS test tool. It is not part of a stored report and does not affect the score. */
+export type DnsTestResult = {
+  status: 'unknown' | 'same-network' | 'public-service' | 'review' | 'likely-leak';
+  resolvers: DnsResolver[];
+  /** Further resolver addresses that were seen but not looked up. */
+  more: number;
+};
+
 export type NetworkSection = {
   risk: NetworkRisk;
   protocols: ProtocolFingerprints;

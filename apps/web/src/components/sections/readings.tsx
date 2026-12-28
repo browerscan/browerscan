@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import Link from 'next/link';
 import type { ScanReport } from '@browserscan/types';
 import { webRtcStatus } from '@/lib/network-evidence';
 import { present, presentJoined } from '@/lib/present';
@@ -38,7 +39,8 @@ export function ConnectionReadings({ report, className }: { report: ScanReport; 
         ['Served from', present(server?.colo)]
       ]}>
         <p className="mt-3 text-sm text-zinc-400">
-          Served from is the data center that answered you. It is not your location. DNS: Resolver path not observed.
+          Served from is the data center that answered you. It is not your location. DNS: Resolver path not observed in a scan. Use the{' '}
+          <Link href="/tools/leak-test" prefetch={false} className="text-emerald-300 underline underline-offset-4">leak test</Link>.
         </p>
       </Group>
     </section>

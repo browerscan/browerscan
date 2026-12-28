@@ -22,6 +22,8 @@ import {
 } from './services/simulation';
 import { performLeakTest, type LeakTestResult } from './services/leak-detector';
 import { compareWebRTC } from './services/webrtc-compare';
+import { issueToken, PROBES, validReport, validToken, type DnsObservations } from './services/dns-session';
+import { judgeDns } from './services/dns-verdict';
 import { generateChatResponse } from './services/ai-chat';
 import {
   validateBody,
@@ -33,6 +35,7 @@ import {
 } from './middleware';
 import {
   ClientFingerprintSchema,
+  DnsReportSchema,
   IpLookupSchema,
   PortScanSchema,
   LeakTestSchema,
@@ -64,6 +67,10 @@ interface Env {
   TURNSTILE_SECRET_KEY: string;
   OPENROUTER_API_KEY: string;
   ENVIRONMENT: string;
+  /** DNS test. All three are needed; without them the tool reports that it is not available. */
+  DNS_SESSIONS?: DurableObjectNamespace;
+  DNS_TEST_ZONE?: string;
+  DNS_OBSERVER_KEY?: string;
 }
 
 const app = new Hono<{ Bindings: Env }>();
@@ -664,6 +671,63 @@ app.post('/api/tools/leak-test', toolRateLimit, validateBody(LeakTestSchema), as
 });
 
 /**
+ * DNS test. The page asks for names that nobody has looked up before. Whoever then asks the delegated
+ * zone for them is the visitor's resolver. Work per test: one session, at most nine cached IP lookups.
+ */
+function dnsTest(env: Env) {
+  const { DNS_SESSIONS: sessions, DNS_TEST_ZONE: zone, DNS_OBSERVER_KEY: key } = env;
+  if (!sessions || !zone || !key) return;
+  const call = async (token: string, action: 'open' | 'observe' | 'read', body?: unknown) => {
+    const response = await sessions.get(sessions.idFromName(token)).fetch('https://dns-session/' + action, {
+      method: 'POST', body: JSON.stringify(body ?? null)
+    });
+    return await response.json() as DnsObservations | null;
+  };
+  return { zone, key, call };
+}
+
+app.post('/api/tools/dns-test', toolRateLimit, async (c) => {
+  const test = dnsTest(c.env);
+  c.header('Cache-Control', 'no-store');
+  if (!test) return c.json({ status: 'error', message: 'The DNS test is not available' }, 503);
+  const token = await issueToken(test.key);
+  await test.call(token, 'open');
+  return c.json({ status: 'ok', data: { token, hosts: Array.from({ length: PROBES }, (_, n) => `${token}${n}.${test.zone}`) } });
+});
+
+app.get('/api/tools/dns-test/:token', async (c) => {
+  const test = dnsTest(c.env);
+  c.header('Cache-Control', 'no-store');
+  const token = c.req.param('token');
+  if (!test || !await validToken(test.key, token)) return c.json({ status: 'error', message: 'Unknown DNS test' }, 404);
+  const seen = await test.call(token, 'read');
+  if (!seen) return c.json({ status: 'error', message: 'Unknown DNS test' }, 404);
+  const lookup = (ip: string) => getIpIntel(ip, c.env, c.env.IPINFO_CACHE_KV);
+  if (seen.resolvers.length === 0) return c.json({ status: 'ok', data: { status: 'unknown', resolvers: [], more: 0 } });
+  const cfData = extractCloudflareData(c.req.raw);
+  const [connection, ...resolvers] = await Promise.all([cfData.ip, ...seen.resolvers].map(lookup));
+  return c.json({ status: 'ok', data: judgeDns(withEdgeFallback(connection, cfData), resolvers, seen.more) });
+});
+
+/** Signed reports from the DNS observer only. */
+app.post('/api/internal/dns-observations', async (c) => {
+  const test = dnsTest(c.env);
+  const body = await c.req.text();
+  if (!test || body.length > 8192 ||
+      !await validReport(test.key, c.req.header('x-observer-time') ?? '', body, c.req.header('x-observer-signature') ?? '')) {
+    return c.json({ status: 'error', message: 'Not found' }, 404);
+  }
+  let input: unknown;
+  try { input = JSON.parse(body); } catch { input = null; }
+  const report = DnsReportSchema.safeParse(input);
+  if (!report.success) return c.json({ status: 'error', message: 'Invalid report' }, 400);
+  const byToken = new Map<string, string[]>();
+  for (const { token, resolver } of report.data.observations) byToken.set(token, [...byToken.get(token) ?? [], resolver]);
+  await Promise.all([...byToken].map(([token, ips]) => test.call(token, 'observe', ips)));
+  return c.json({ status: 'ok' });
+});
+
+/**
  * Quick WebRTC-only leak check
  */
 app.post('/api/tools/webrtc-check', toolRateLimit, validateBody(WebRTCCheckSchema), async (c) => {
@@ -782,4 +846,5 @@ app.post('/api/ai/chat', strictRateLimit, validateBody(ChatRequestSchema), async
   }
 });
 
+export { DnsSession } from './services/dns-session';
 export default app;

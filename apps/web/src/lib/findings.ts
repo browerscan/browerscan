@@ -182,6 +182,6 @@ export function otherChecks(report: ScanReport): { matched: Note[]; missing: Not
   if (report.network.risk.checked === false) {
     missing.push({ key: 'reputation', label: 'IP reputation', detail: 'The lookup service did not answer. Proxy, VPN and Tor listings are unknown.' });
   }
-  missing.push({ key: 'dns', label: 'DNS resolver', detail: 'A web page cannot see which DNS server you use.' });
+  missing.push({ key: 'dns', label: 'DNS resolver', detail: 'A scan does not test DNS. The leak test shows which DNS servers answer for you.' });
   return { matched, missing };
 }

@@ -5,7 +5,9 @@ import { motion } from 'framer-motion';
 import Link from 'next/link';
 import { gatherWebRTC } from '@/lib/fingerprint/webrtc';
 import { publicAddress } from '@/lib/connection';
+import { describeDns, runDnsTest } from '@/lib/dns-test';
 import { assessWebRTC } from '@/lib/webrtc-verdict';
+import type { DnsResolver, DnsTestResult } from '@browserscan/types';
 
 type LeakStatus = 'pending' | 'testing' | 'safe' | 'leak' | 'same-network' | 'unknown' | 'detected' | 'not-detected';
 
@@ -19,8 +21,10 @@ interface LeakResult {
     detail: string;
   };
   dns: {
-    status: LeakStatus;
-    servers: string[];
+    status: DnsTestResult['status'] | 'pending' | 'testing';
+    label: string;
+    resolvers: DnsResolver[];
+    more: number;
     detail: string;
   };
   ipv6: {
@@ -30,6 +34,13 @@ interface LeakResult {
   };
 }
 
+const relationLabels: Record<DnsResolver['relation'], string> = {
+  'same-network': 'Same network as this connection',
+  'public-service': 'Public DNS service',
+  'other-network': 'Another network than this connection',
+  unknown: 'Network not identified'
+};
+
 const webrtcLabels: Partial<Record<LeakStatus, string>> = {
   leak: 'Different network', safe: 'Match', 'same-network': 'Same network'
 };
@@ -37,7 +48,7 @@ const webrtcLabels: Partial<Record<LeakStatus, string>> = {
 export default function LeakTestPage() {
   const [result, setResult] = useState<LeakResult>({
     webrtc: { status: 'pending', localIps: [], publicIps: [], flagged: [], detail: 'Not tested yet' },
-    dns: { status: 'pending', servers: [], detail: 'Not tested yet' },
+    dns: { status: 'pending', label: 'Pending', resolvers: [], more: 0, detail: 'Not tested yet' },
     ipv6: { status: 'pending', address: null, detail: 'Not tested yet' }
   });
   const [publicIp, setPublicIp] = useState<string | null>(null);
@@ -47,10 +58,12 @@ export default function LeakTestPage() {
     setTesting(true);
     setResult({
       webrtc: { status: 'testing', localIps: [], publicIps: [], flagged: [], detail: 'Gathering WebRTC candidates' },
-      dns: { status: 'testing', servers: [], detail: 'Checking resolver evidence availability' },
+      dns: { status: 'testing', label: 'Testing', resolvers: [], more: 0, detail: 'Looking up names that exist only for this test' },
       ipv6: { status: 'testing', address: null, detail: 'Checking IPv6 reachability' }
     });
 
+    // Independent of the address checks, so it starts at the same time.
+    const dnsTest = runDnsTest();
     let observedPublicIp: string | null = null;
 
     // Get the public IP used as the comparison baseline.
@@ -90,16 +103,8 @@ export default function LeakTestPage() {
       }));
     }
 
-    // A browser cannot read its configured resolver. A truthful DNS leak test
-    // requires unique hostnames observed by an authoritative DNS service.
-    setResult(prev => ({
-      ...prev,
-      dns: {
-        status: 'unknown',
-        servers: [],
-        detail: 'Resolver path not observed. BrowserScan does not substitute a public resolver or claim encrypted DNS.'
-      }
-    }));
+    const dns = await dnsTest;
+    setResult(prev => ({ ...prev, dns: { status: dns?.status ?? 'unknown', ...describeDns(dns), resolvers: dns?.resolvers ?? [], more: dns?.more ?? 0 } }));
 
     // IPv6 reachability is not itself a leak. Report it separately.
     try {
@@ -145,6 +150,9 @@ export default function LeakTestPage() {
     safe: 'border-emerald-500/30 bg-emerald-500/10',
     leak: 'border-rose-500/30 bg-rose-500/10',
     'same-network': 'border-sky-500/30 bg-sky-500/10',
+    'public-service': 'border-sky-500/30 bg-sky-500/10',
+    review: 'border-amber-500/30 bg-amber-500/10',
+    'likely-leak': 'border-rose-500/30 bg-rose-500/10',
     unknown: 'border-amber-500/30 bg-amber-500/10',
     detected: 'border-sky-500/30 bg-sky-500/10',
     'not-detected': 'border-zinc-700 bg-zinc-800/40'
@@ -156,6 +164,9 @@ export default function LeakTestPage() {
     safe: '✓',
     leak: '✗',
     'same-network': '●',
+    'public-service': '●',
+    review: '!',
+    'likely-leak': '✗',
     unknown: '?',
     detected: '●',
     'not-detected': '○'
@@ -167,6 +178,9 @@ export default function LeakTestPage() {
     safe: 'text-emerald-400',
     leak: 'text-rose-400',
     'same-network': 'text-sky-400',
+    'public-service': 'text-sky-400',
+    review: 'text-amber-400',
+    'likely-leak': 'text-rose-400',
     unknown: 'text-amber-400',
     detected: 'text-sky-400',
     'not-detected': 'text-zinc-400'
@@ -180,11 +194,11 @@ export default function LeakTestPage() {
         <p className="mt-4 text-xs uppercase tracking-[0.4em] text-zinc-500">BrowserScan Tools</p>
         <h1 className="text-3xl font-semibold text-zinc-50">WebRTC & DNS Leak Test</h1>
         <p className="mt-2 text-sm text-zinc-400">
-          Compare WebRTC IP evidence, report DNS only when resolver evidence exists, and observe IPv6 reachability.
+          See which DNS servers answer for you, whether WebRTC shows another address, and whether IPv6 is reachable.
         </p>
         <p className="mt-2 text-sm text-zinc-300">
           The test starts when you open this page. It contacts Google and Cloudflare STUN servers and ipify, and sends
-          your public addresses to our server and an IP lookup provider. No report is saved.
+          your public addresses and your DNS servers’ addresses to our server and an IP lookup provider. No report is saved.
         </p>
       </div>
 
@@ -276,11 +290,20 @@ export default function LeakTestPage() {
               </p>
             </div>
             <span className={`rounded-full px-3 py-1 text-xs font-medium uppercase ${statusText[result.dns.status]}`}>
-              {result.dns.status}
+              {result.dns.label}
             </span>
           </div>
-          {result.dns.servers.length > 0 && (
-            <p className="mt-3 text-sm text-zinc-300">{result.dns.servers.join(', ')}</p>
+          {result.dns.resolvers.length > 0 && (
+            <ul className="mt-4 divide-y divide-zinc-800 rounded-xl bg-black/30 px-3 text-sm">
+              {result.dns.resolvers.map(({ ip, operator, country, relation }) => (
+                <li key={ip} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5">
+                  <span className="font-mono text-zinc-100 [overflow-wrap:anywhere]">{ip}</span>
+                  <span className="text-zinc-300">{[operator, country].filter(Boolean).join(' · ') || 'Operator unknown'}</span>
+                  <span className={`basis-full text-xs ${relation === 'other-network' ? 'text-amber-200' : 'text-zinc-400'}`}>{relationLabels[relation]}</span>
+                </li>
+              ))}
+              {result.dns.more > 0 && <li className="py-2.5 text-zinc-400">{result.dns.more} more addresses were seen and not looked up.</li>}
+            </ul>
           )}
           <p className="mt-3 text-xs text-zinc-400">{result.dns.detail}</p>
           <a
@@ -548,7 +571,7 @@ export default function LeakTestPage() {
               <ul className="space-y-1 text-xs text-zinc-500">
                 <li>• Use a VPN with built-in DNS leak protection (most good ones have this)</li>
                 <li>• Use the DNS servers your VPN provides. A public resolver such as 1.1.1.1 can bypass them</li>
-                <li>• Check whether DNS over HTTPS in your browser overrides the VPN. This page cannot verify it</li>
+                <li>• Check whether secure DNS (DNS over HTTPS) in your browser overrides the VPN, then run this test again</li>
                 <li>• Windows: Disable &quot;Smart Multi-Homed Name Resolution&quot;</li>
               </ul>
             </div>
@@ -608,9 +631,9 @@ export default function LeakTestPage() {
           </p>
           <p className="text-sm leading-relaxed text-zinc-400">
             WebRTC candidate collection runs in your browser. BrowserScan calls its own API for the public-IP
-            comparison baseline and an IPv6-only reachability endpoint for the connectivity check. DNS remains
-            unknown unless a resolver path is actually observed; the page never substitutes a resolver or
-            turns a failed request into a safe result.
+            comparison baseline and an IPv6-only reachability endpoint for the connectivity check. For DNS, your
+            browser looks up six names that exist only for your test, and our DNS server sees which resolvers ask.
+            It covers this browser only. A failed or blocked test is never shown as a safe result.
           </p>
         </div>
 

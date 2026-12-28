@@ -82,6 +82,22 @@ be checked is `UNKNOWN`. Only `LEAK` costs points.
 `network.risk.checked: false` marks a provider outage. Readers must treat a
 missing field as the older behavior.
 
+## DNS test decision (2026-12-28)
+
+- `POST /api/tools/dns-test` opens a test and `GET /api/tools/dns-test/:token`
+  reads it. `POST /api/internal/dns-observations` accepts signed reports from
+  `services/dns-observer` only.
+- The delegated zone, the 25-character test label and the two signing strings
+  (`dns-test-v1`, `dns-report-v1`) are shared by the Worker and the observer.
+  Change both sides together. The tests on each side hold the same vectors.
+- Observations live in the memory of one Durable Object per test, for at most ten
+  minutes. They are never written to storage, D1, KV or a report, and the result
+  does not change the score.
+- The observer is authoritative for this one zone. It never resolves other names,
+  answers without an address and limits each source network.
+- Without `DNS_OBSERVER_KEY` the tool answers 503 and the page says that DNS was
+  not measured. Removing the key is the rollback.
+
 ## Behavior history decision (2026-12-28)
 
 Keep the GET history route under `/api/simulation/behavior` on both hosts.

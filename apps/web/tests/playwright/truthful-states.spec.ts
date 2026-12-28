@@ -45,6 +45,21 @@ test.describe('Truthful report states', () => {
 });
 
 test.describe('Truthful tool states', () => {
+  test('shows the DNS servers that asked for the test names', async ({ page }) => {
+    const looked: string[] = [];
+    await page.route('**/api/tools/dns-test', route => route.fulfill({ json: { status: 'ok', data: { token: 'abc', hosts: ['abc0.t.test', 'abc1.t.test'] } } }));
+    await page.route('**/api/tools/dns-test/abc', route => route.fulfill({ json: { status: 'ok', data: {
+      status: 'likely-leak', more: 0, resolvers: [{ ip: '192.0.2.53', operator: 'Example Telecom', country: 'Germany', relation: 'other-network' }]
+    } } }));
+    await page.route('https://abc*.t.test/', route => { looked.push(new URL(route.request().url()).hostname); return route.abort('namenotresolved'); });
+    await page.goto('/tools/leak-test');
+    const dns = page.getByRole('region', { name: 'DNS leak result' });
+    await expect(dns).toHaveAttribute('data-state', 'likely-leak', { timeout: 20_000 });
+    await expect(dns).toContainText('Example Telecom · Germany');
+    await expect(dns).toContainText('Another network than this connection');
+    expect(looked.sort()).toEqual(['abc0.t.test', 'abc1.t.test']);
+  });
+
   test('keeps DNS unknown when no resolver-path evidence exists', async ({ page }) => {
     await page.route('**/api/tools/ip-lookup', (route) => route.fulfill({
       status: 200,

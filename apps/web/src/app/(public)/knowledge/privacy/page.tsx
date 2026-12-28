@@ -87,6 +87,12 @@ export default function PrivacyPage() {
           Opening the leak test can also contact ipify to check IPv6.
         </p>
         <p>
+          The leak test makes your browser look up six names that exist only for that test. Our DNS server
+          sees the address of the resolver that asks, which is usually your provider, VPN or a public DNS
+          service. The address is looked up with the providers above and kept in memory for up to ten
+          minutes. It is not written to a database.
+        </p>
+        <p>
           The IP lookup cache uses the address and result. Its configured lifetimes are 24 hours
           for standard IPBot results, one hour for high-risk results and 15 minutes for ipinfo.io.
           Rate limits can keep your IP, request path and count for about two minutes.

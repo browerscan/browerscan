@@ -28,6 +28,8 @@ keep_vars = true
 ENVIRONMENT = "production"
 # IPBot IP intelligence API origin (primary IP lookup source; IPInfo is the fallback)
 IPBOT_API_ORIGIN = "https://api.ipbot.com"
+# Delegated zone answered by services/dns-observer. The test stays off until DNS_OBSERVER_KEY is set.
+DNS_TEST_ZONE = "dnstest.browserscan.org"
 
 # D1 Database Configuration
 [[d1_databases]]
@@ -54,6 +56,15 @@ id = "YOUR_RATE_LIMIT_KV_ID"
 binding = "IPINFO_CACHE_KV"
 id = "YOUR_IPINFO_CACHE_KV_ID"
 
+# DNS test sessions. They live in memory only and never write to storage.
+[[durable_objects.bindings]]
+name = "DNS_SESSIONS"
+class_name = "DnsSession"
+
+[[migrations]]
+tag = "v1-dns-session"
+new_sqlite_classes = ["DnsSession"]
+
 # ==========================================
 # Setup Instructions
 # ==========================================
@@ -70,5 +81,6 @@ id = "YOUR_IPINFO_CACHE_KV_ID"
 #    npx wrangler secret put IPINFO_TOKEN
 #    npx wrangler secret put IPBOT_API_KEY
 #    npx wrangler secret put TURNSTILE_SECRET_KEY
+#    npx wrangler secret put DNS_OBSERVER_KEY   (same value as the observer's KEY_FILE)
 #    For local dev, put them in workers/network-injector/.dev.vars (gitignored),
 #    see .dev.vars.example
