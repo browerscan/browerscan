@@ -12,6 +12,10 @@ import { containsReportData } from '@browserscan/types';
 
 export const ClientFingerprintSchema = z.object({
   scan_id: z.string().uuid(),
+  /** false: return the result without storing it. 'link': store it as a new report. Absent: complete a started scan. */
+  save: z.union([z.literal(false), z.literal('link')]).optional(),
+  /** With 'link': refuse to store readings from two different networks in one report. */
+  expected_ip: z.string().ip().optional(),
   canvas_hash: z.string().optional().default('unknown'),
   webgl_vendor: z.string().optional().default('unknown'),
   webgl_renderer: z.string().optional().default('unknown'),
@@ -22,6 +26,8 @@ export const ClientFingerprintSchema = z.object({
   timezone: z.string().optional().default('unknown'),
   languages: z.array(z.string()).optional().default([]),
   webrtc_ips: z.array(z.string().ip()).optional().default([]),
+  /** False when candidate gathering stopped early. Older clients omit it. */
+  webrtc_complete: z.boolean().optional(),
   dns_servers: z.array(z.string().ip()).max(10).optional().default([]),
   audio_hash: z.string().optional(),
   plugins: z.array(z.string()).optional(),
@@ -65,6 +71,7 @@ export type PortScanInput = z.infer<typeof PortScanSchema>;
 export const LeakTestSchema = z.object({
   ip: z.string().ip().optional(),
   webrtc_ips: z.array(z.string().ip()).max(20).optional().default([]),
+  webrtc_complete: z.boolean().optional(),
   dns_servers: z.array(z.string().ip()).max(10).optional().default([]),
   ipv6_address: z.string().nullable().optional(),
 });

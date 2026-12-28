@@ -8,7 +8,7 @@ import { getCanvasFingerprint } from './canvas';
 import { getWebGLFingerprint } from './webgl';
 import { getAudioFingerprint } from './audio';
 import { getFontsFingerprint } from './fonts';
-import { getWebRTCIPs } from './webrtc';
+import { gatherWebRTC } from './webrtc';
 import { getExtendedFingerprint } from './extended';
 import type { ExtendedFingerprint } from '@browserscan/types';
 
@@ -24,6 +24,7 @@ export interface BrowserFingerprint {
   timezone: string;
   languages: string[];
   webrtc_ips: string[];
+  webrtc_complete: boolean;
   dns_servers: string[];
   audio_hash: string;
   plugins: string[];
@@ -41,12 +42,12 @@ export async function collectFingerprint(): Promise<BrowserFingerprint> {
   const fpResult = await fp.get();
 
   // Collect custom fingerprints in parallel
-  const [canvas, webgl, audio, fonts, webrtcIps, extended] = await Promise.all([
+  const [canvas, webgl, audio, fonts, webrtc, extended] = await Promise.all([
     getCanvasFingerprint(),
     getWebGLFingerprint(),
     getAudioFingerprint(),
     getFontsFingerprint(),
-    getWebRTCIPs(),
+    gatherWebRTC(),
     getExtendedFingerprint()
   ]);
 
@@ -67,7 +68,8 @@ export async function collectFingerprint(): Promise<BrowserFingerprint> {
     fonts_hash: fonts,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     languages: Array.from(nav.languages || [nav.language]).filter(Boolean),
-    webrtc_ips: webrtcIps,
+    webrtc_ips: webrtc.ips,
+    webrtc_complete: webrtc.complete,
     dns_servers: [], // DNS detection requires external service
     audio_hash: audio,
     plugins: getPlugins(),
@@ -187,62 +189,39 @@ function detectHeadless(): boolean {
   return false;
 }
 
-/**
- * Start a scan and collect fingerprints
- */
-export async function performScan(apiBase: string = ''): Promise<{
-  scan_id: string;
-  report: unknown;
-}> {
-  // Step 1: Start scan to get scan_id and server data
-  const startResponse = await fetch(`${apiBase}/api/scan/start`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' }
-  });
+/** Measure this browser and return the result without storing a report. */
+export async function performScan(apiBase = ''): Promise<{ report: unknown; reading: BrowserFingerprint }> {
+  const reading = await collectFingerprint();
+  return { reading, report: await collect(apiBase, reading, { save: false }) };
+}
 
-  if (!startResponse.ok) {
-    throw new Error('Failed to start scan');
+/** Store the readings of a finished scan as a new report. Only call this when the visitor asks for a link. */
+export async function saveScan(apiBase: string, reading: BrowserFingerprint, ip: string): Promise<unknown> {
+  return collect(apiBase, reading, { save: 'link', expected_ip: ip });
+}
+
+async function collect(apiBase: string, reading: BrowserFingerprint, mode: object): Promise<unknown> {
+  const { visitor_id: _local, ...signals } = reading;
+  // A refusal (4xx) stores nothing. After a lost connection or a server error the outcome is unknown.
+  let response: Response;
+  try {
+    response = await fetch(`${apiBase}/api/scan/collect`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...signals, ...mode, scan_id: crypto.randomUUID() })
+    });
+  } catch {
+    throw new ScanServiceError('The connection to the scan service failed', false);
   }
-
-  const startData = await startResponse.json() as { data: { scan_id: string } };
-  const { scan_id } = startData.data;
-
-  // Step 2: Collect browser fingerprints
-  const fingerprint = await collectFingerprint();
-
-  // Step 3: Send fingerprints to server
-  const collectResponse = await fetch(`${apiBase}/api/scan/collect`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      scan_id,
-      canvas_hash: fingerprint.canvas_hash,
-      webgl_vendor: fingerprint.webgl_vendor,
-      webgl_renderer: fingerprint.webgl_renderer,
-      screen: fingerprint.screen,
-      concurrency: fingerprint.concurrency,
-      memory: fingerprint.memory,
-      fonts_hash: fingerprint.fonts_hash,
-      timezone: fingerprint.timezone,
-      languages: fingerprint.languages,
-      webrtc_ips: fingerprint.webrtc_ips,
-      dns_servers: fingerprint.dns_servers,
-      audio_hash: fingerprint.audio_hash,
-      plugins: fingerprint.plugins,
-      is_webdriver: fingerprint.is_webdriver,
-      is_headless: fingerprint.is_headless,
-      extended: fingerprint.extended
-    })
-  });
-
-  if (!collectResponse.ok) {
-    throw new Error('Failed to collect fingerprints');
+  const payload = await response.json().catch(() => null) as { data?: unknown; message?: string } | null;
+  if (!response.ok || !payload?.data) {
+    throw new ScanServiceError(payload?.message || 'The scan service did not answer', response.status >= 400 && response.status < 500);
   }
+  return payload.data;
+}
 
-  const collectData = await collectResponse.json() as { data: unknown };
-
-  return {
-    scan_id,
-    report: collectData.data
-  };
+export class ScanServiceError extends Error {
+  constructor(message: string, readonly refused: boolean) {
+    super(message);
+  }
 }

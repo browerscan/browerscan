@@ -3,7 +3,7 @@ import { cors } from 'hono/cors';
 import { BEHAVIOR_HISTORY_PATH, BEHAVIOR_PATH } from '@browserscan/types';
 import type { ScanReport, NetworkSection, LeakStatus, HardwareFingerprint, SoftwareFingerprint } from '@browserscan/types';
 import { calculateScore, addBotDeduction } from './services/scoring';
-import { extractCloudflareData } from './services/ip-intel';
+import { extractCloudflareData, withEdgeFallback } from './services/ip-intel';
 import { getIpIntel } from './services/ipbot';
 import {
   parseUserAgent,
@@ -21,6 +21,7 @@ import {
   type RecaptchaSimulation
 } from './services/simulation';
 import { performLeakTest, type LeakTestResult } from './services/leak-detector';
+import { compareWebRTC } from './services/webrtc-compare';
 import { generateChatResponse } from './services/ai-chat';
 import {
   validateBody,
@@ -156,14 +157,24 @@ app.post('/api/scan/collect', scanRateLimit, validateBody(ClientFingerprintSchem
 
     // Extract server-side data
     const cfData = extractCloudflareData(c.req.raw);
+    if (body.save === 'link' && body.expected_ip !== cfData.ip) {
+      return c.json({ status: 'error', message: 'Your network changed after this scan' }, 409);
+    }
     const userAgent = c.req.header('user-agent') || '';
-    const parsedUA = parseUserAgent(userAgent);
+    const parsedUA = parseUserAgent(userAgent, body.extended?.touch_points);
 
     // Lookup IP intelligence
-    const ipIntel = await getIpIntel(cfData.ip, c.env, c.env.IPINFO_CACHE_KV);
+    const lookup = (ip: string) => getIpIntel(ip, c.env, c.env.IPINFO_CACHE_KV);
+    const ipIntel = withEdgeFallback(await lookup(cfData.ip), cfData);
 
     // Build network section
-    const webrtcLeak = detectWebRTCLeak(cfData.ip, body.webrtc_ips);
+    const { status, ip, region, reason } = await compareWebRTC(
+      cfData.ip,
+      body.webrtc_ips,
+      async (address) => address === cfData.ip ? ipIntel : lookup(address),
+      body.webrtc_complete
+    );
+    const webrtcLeak = { status, ip, region, ...(reason ? { reason } : {}) };
     const dnsLeak = detectDNSLeak(body.dns_servers);
 
     const network: NetworkSection = {
@@ -171,13 +182,13 @@ app.post('/api/scan/collect', scanRateLimit, validateBody(ClientFingerprintSchem
         is_proxy: ipIntel.isProxy,
         is_vpn: ipIntel.isVpn,
         is_tor: ipIntel.isTor,
-        fraud_score: ipIntel.fraudScore
+        fraud_score: ipIntel.fraudScore,
+        ...(ipIntel.riskUnknown ? { checked: false } : {})
       },
       protocols: buildProtocolFingerprints(
         cfData.tlsVersion,
         cfData.tlsCipher,
-        cfData.httpProtocol,
-        parsedUA.os
+        cfData.httpProtocol
       ),
       leaks: {
         webrtc: webrtcLeak,
@@ -236,10 +247,10 @@ app.post('/api/scan/collect', scanRateLimit, validateBody(ClientFingerprintSchem
       score: scoreCard,
       identity: {
         ip: cfData.ip,
-        asn: ipIntel.asn + ' ' + ipIntel.org,
+        asn: ipIntel.org.startsWith(ipIntel.asn) ? ipIntel.org : `${ipIntel.asn} ${ipIntel.org}`,
         location: `${ipIntel.city}, ${ipIntel.country}`,
-        browser: `${parsedUA.browser} ${parsedUA.browserVersion}`,
-        os: `${parsedUA.os} ${parsedUA.osVersion}`,
+        browser: `${parsedUA.browser} ${parsedUA.browserVersion}`.trim(),
+        os: `${parsedUA.os} ${parsedUA.osVersion}`.trim(),
         device: parsedUA.device
       },
       network,
@@ -250,6 +261,25 @@ app.post('/api/scan/collect', scanRateLimit, validateBody(ClientFingerprintSchem
       },
       consistency
     };
+
+    if (body.save === false) {
+      return c.json({ status: 'ok', data: { ...report, meta: { ...report.meta, saved: false } } });
+    }
+    if (body.save === 'link') {
+      // A new server-chosen ID, so this can never replace or complete another report.
+      report.meta.scan_id = generateScanId();
+      const saved = await c.env.DB.prepare(`
+        INSERT INTO scans (id, created_at, country_code, trust_score, trust_grade, browser_family, os_family,
+          has_proxy, has_webrtc_leak, is_bot, report_blob)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+      `).bind(
+        report.meta.scan_id, report.meta.timestamp, cfData.country, scoreCard.total, scoreCard.grade,
+        parsedUA.browser, parsedUA.os, network.risk.is_proxy ? 1 : 0, webrtcLeak.status === 'LEAK' ? 1 : 0,
+        body.is_webdriver || body.is_headless ? 1 : 0, JSON.stringify(report)
+      ).run();
+      if (!saved.success) return c.json({ status: 'error', message: 'Failed to save scan' }, 500);
+      return c.json({ status: 'ok', data: report });
+    }
 
     // Only the first completion of a recent start can write a report.
     const result = await c.env.DB.prepare(`
@@ -366,12 +396,13 @@ app.post('/api/tools/ip-lookup', toolRateLimit, validateBody(IpLookupSchema), as
         country_code: intel.countryCode,
         region: intel.region,
         city: intel.city,
-        timezone: intel.timezone,
+        timezone: intel.timezone || 'Unknown',
         is_proxy: intel.isProxy,
         is_vpn: intel.isVpn,
         is_tor: intel.isTor,
         is_hosting: intel.isHosting,
         fraud_score: intel.fraudScore,
+        ...(intel.riskUnknown ? { risk_checked: false } : {}),
         coordinates: intel.lat && intel.lon ? { lat: intel.lat, lon: intel.lon } : null
       }
     });
@@ -614,14 +645,15 @@ app.post('/api/tools/leak-test', toolRateLimit, validateBody(LeakTestSchema), as
   try {
     const body = getValidatedBody<LeakTestInput>(c);
     const publicIp = body.ip || c.req.header('cf-connecting-ip') || '127.0.0.1';
-    const ipIntel = await getIpIntel(publicIp, c.env, c.env.IPINFO_CACHE_KV);
+    const lookup = (ip: string) => getIpIntel(ip, c.env, c.env.IPINFO_CACHE_KV);
 
     const result: LeakTestResult = await performLeakTest(
       publicIp,
       body.webrtc_ips || [],
       body.dns_servers || [],
       body.ipv6_address ?? null,
-      ipIntel
+      lookup,
+      body.webrtc_complete
     );
 
     return c.json({ status: 'ok', data: result });
@@ -639,15 +671,21 @@ app.post('/api/tools/webrtc-check', toolRateLimit, validateBody(WebRTCCheckSchem
     const body = getValidatedBody<WebRTCCheckInput>(c);
     const publicIp = c.req.header('cf-connecting-ip') || '127.0.0.1';
 
-    // Use inline detection for quick check
-    const result = detectWebRTCLeak(publicIp, body.webrtc_ips);
+    const { status, ip, region, reason } = await compareWebRTC(
+      publicIp,
+      body.webrtc_ips,
+      (address) => getIpIntel(address, c.env, c.env.IPINFO_CACHE_KV)
+    );
 
     return c.json({
       status: 'ok',
       data: {
         public_ip: publicIp,
-        ...result,
-        is_leaked: result.status === 'LEAK'
+        status,
+        ip,
+        region,
+        ...(reason ? { reason } : {}),
+        is_leaked: status === 'LEAK'
       }
     });
   } catch (error) {
@@ -660,35 +698,6 @@ app.post('/api/tools/webrtc-check', toolRateLimit, validateBody(WebRTCCheckSchem
 // Helper Functions
 // ============================================
 
-function detectWebRTCLeak(
-  publicIp: string,
-  webrtcIps: string[]
-): { status: LeakStatus; ip: string; region: string } {
-  if (!webrtcIps || webrtcIps.length === 0) {
-    return { status: 'UNKNOWN', ip: '', region: '' };
-  }
-
-  // Filter out local/private IPs
-  const publicWebrtcIps = webrtcIps.filter(ip => !isPrivateIp(ip));
-
-  if (publicWebrtcIps.length === 0) {
-    return { status: 'SAFE', ip: '', region: '' };
-  }
-
-  // Check if any WebRTC IP differs from the public IP
-  const leakedIp = publicWebrtcIps.find(ip => ip !== publicIp);
-
-  if (leakedIp) {
-    return {
-      status: 'LEAK',
-      ip: leakedIp,
-      region: 'Unknown' // Would need IP lookup to get region
-    };
-  }
-
-  return { status: 'SAFE', ip: publicIp, region: '' };
-}
-
 function detectDNSLeak(
   dnsServers: string[]
 ): { status: LeakStatus; servers: string[] } {
@@ -699,22 +708,6 @@ function detectDNSLeak(
   // A resolver address alone cannot prove transport encryption or a leak.
   // Real leak detection requires a unique query observed at authoritative DNS.
   return { status: 'UNKNOWN', servers: Array.from(new Set(dnsServers)) };
-}
-
-function isPrivateIp(ip: string): boolean {
-  const parts = ip.split('.').map(Number);
-  if (parts.length !== 4) return false;
-
-  // 10.x.x.x
-  if (parts[0] === 10) return true;
-  // 172.16.x.x - 172.31.x.x
-  if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
-  // 192.168.x.x
-  if (parts[0] === 192 && parts[1] === 168) return true;
-  // 127.x.x.x (localhost)
-  if (parts[0] === 127) return true;
-
-  return false;
 }
 
 function getServiceName(port: number): string {

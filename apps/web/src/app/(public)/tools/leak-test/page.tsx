@@ -3,15 +3,19 @@
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
-import { getWebRTCIPs } from '@/lib/fingerprint/webrtc';
+import { gatherWebRTC } from '@/lib/fingerprint/webrtc';
+import { publicAddress } from '@/lib/connection';
+import { assessWebRTC } from '@/lib/webrtc-verdict';
 
-type LeakStatus = 'pending' | 'testing' | 'safe' | 'leak' | 'unknown' | 'detected' | 'not-detected';
+type LeakStatus = 'pending' | 'testing' | 'safe' | 'leak' | 'same-network' | 'unknown' | 'detected' | 'not-detected';
 
 interface LeakResult {
   webrtc: {
     status: LeakStatus;
     localIps: string[];
     publicIps: string[];
+    /** Confirmed on another network. */
+    flagged: string[];
     detail: string;
   };
   dns: {
@@ -26,9 +30,13 @@ interface LeakResult {
   };
 }
 
+const webrtcLabels: Partial<Record<LeakStatus, string>> = {
+  leak: 'Different network', safe: 'Match', 'same-network': 'Same network'
+};
+
 export default function LeakTestPage() {
   const [result, setResult] = useState<LeakResult>({
-    webrtc: { status: 'pending', localIps: [], publicIps: [], detail: 'Not tested yet' },
+    webrtc: { status: 'pending', localIps: [], publicIps: [], flagged: [], detail: 'Not tested yet' },
     dns: { status: 'pending', servers: [], detail: 'Not tested yet' },
     ipv6: { status: 'pending', address: null, detail: 'Not tested yet' }
   });
@@ -38,7 +46,7 @@ export default function LeakTestPage() {
   const runTests = useCallback(async () => {
     setTesting(true);
     setResult({
-      webrtc: { status: 'testing', localIps: [], publicIps: [], detail: 'Gathering WebRTC candidates' },
+      webrtc: { status: 'testing', localIps: [], publicIps: [], flagged: [], detail: 'Gathering WebRTC candidates' },
       dns: { status: 'testing', servers: [], detail: 'Checking resolver evidence availability' },
       ipv6: { status: 'testing', address: null, detail: 'Checking IPv6 reachability' }
     });
@@ -63,34 +71,12 @@ export default function LeakTestPage() {
 
     // Test WebRTC
     try {
-      const ips = await getWebRTCIPs();
-      const localIps = ips.filter(ip => isPrivateIp(ip));
-      const publicIps = ips.filter(ip => !isPrivateIp(ip));
-
-      const hasLeak = observedPublicIp
-        ? publicIps.some(ip => ip !== observedPublicIp)
-        : false;
-      const status: LeakStatus = !observedPublicIp
-        ? 'unknown'
-        : hasLeak
-          ? 'leak'
-          : 'safe';
-
-      setResult(prev => ({
-        ...prev,
-        webrtc: {
-          status,
-          localIps,
-          publicIps,
-          detail: !observedPublicIp
-            ? 'Public IP baseline unavailable, so WebRTC candidates cannot be compared'
-            : hasLeak
-              ? 'A WebRTC public IP differs from the observed request IP'
-              : publicIps.length === 0
-                ? 'No public IP was exposed in the observed WebRTC candidates'
-                : 'Observed WebRTC public IP matches the request IP'
-        }
-      }));
+      const reading = await gatherWebRTC();
+      const { ips } = reading;
+      const publicIps = ips.filter(ip => publicAddress(ip));
+      const localIps = ips.filter(ip => !publicAddress(ip));
+      const { status, detail, flagged } = await assessWebRTC(observedPublicIp, reading);
+      setResult(prev => ({ ...prev, webrtc: { status, localIps, publicIps, flagged, detail } }));
     } catch {
       setResult(prev => ({
         ...prev,
@@ -98,6 +84,7 @@ export default function LeakTestPage() {
           status: 'unknown',
           localIps: [],
           publicIps: [],
+          flagged: [],
           detail: 'WebRTC candidate collection was blocked or unavailable'
         }
       }));
@@ -157,6 +144,7 @@ export default function LeakTestPage() {
     testing: 'border-sky-500/30 bg-sky-500/10 animate-pulse',
     safe: 'border-emerald-500/30 bg-emerald-500/10',
     leak: 'border-rose-500/30 bg-rose-500/10',
+    'same-network': 'border-sky-500/30 bg-sky-500/10',
     unknown: 'border-amber-500/30 bg-amber-500/10',
     detected: 'border-sky-500/30 bg-sky-500/10',
     'not-detected': 'border-zinc-700 bg-zinc-800/40'
@@ -167,6 +155,7 @@ export default function LeakTestPage() {
     testing: '◎',
     safe: '✓',
     leak: '✗',
+    'same-network': '●',
     unknown: '?',
     detected: '●',
     'not-detected': '○'
@@ -177,6 +166,7 @@ export default function LeakTestPage() {
     testing: 'text-sky-400',
     safe: 'text-emerald-400',
     leak: 'text-rose-400',
+    'same-network': 'text-sky-400',
     unknown: 'text-amber-400',
     detected: 'text-sky-400',
     'not-detected': 'text-zinc-400'
@@ -191,6 +181,10 @@ export default function LeakTestPage() {
         <h1 className="text-3xl font-semibold text-zinc-50">WebRTC & DNS Leak Test</h1>
         <p className="mt-2 text-sm text-zinc-400">
           Compare WebRTC IP evidence, report DNS only when resolver evidence exists, and observe IPv6 reachability.
+        </p>
+        <p className="mt-2 text-sm text-zinc-300">
+          The test starts when you open this page. It contacts Google and Cloudflare STUN servers and ipify, and sends
+          your public addresses to our server and an IP lookup provider. No report is saved.
         </p>
       </div>
 
@@ -226,7 +220,7 @@ export default function LeakTestPage() {
               </p>
             </div>
             <span className={`rounded-full px-3 py-1 text-xs font-medium uppercase ${statusText[result.webrtc.status]}`}>
-              {result.webrtc.status === 'leak' ? 'Leak Detected' : result.webrtc.status}
+              {webrtcLabels[result.webrtc.status] ?? result.webrtc.status}
             </span>
           </div>
 
@@ -247,8 +241,8 @@ export default function LeakTestPage() {
                   <p className="text-xs text-zinc-500">Public IPs via WebRTC</p>
                   <div className="mt-1 space-y-1">
                     {result.webrtc.publicIps.map(ip => (
-                      <p key={ip} className={`font-mono text-sm ${ip !== publicIp ? 'text-rose-400' : 'text-zinc-300'}`}>
-                        {ip} {ip !== publicIp && '(leaked!)'}
+                      <p key={ip} className={`font-mono text-sm [overflow-wrap:anywhere] ${result.webrtc.flagged.includes(ip) ? 'text-rose-400' : 'text-zinc-300'}`}>
+                        {ip}
                       </p>
                     ))}
                   </div>
@@ -475,14 +469,14 @@ export default function LeakTestPage() {
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-500/20 text-sky-400">3</span>
                 <div>
                   <span className="text-zinc-300">We compare WebRTC IPs to your public IP</span>
-                  <span className="text-zinc-500"> - If they differ, your real IP is leaking</span>
+                  <span className="text-zinc-500"> - An address on another network can be your real IP</span>
                 </div>
               </div>
               <div className="flex items-start gap-3">
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-500/20 text-sky-400">4</span>
                 <div>
-                  <span className="text-zinc-300">Everything runs in your browser</span>
-                  <span className="text-zinc-500"> - We only call our server to check your public IP</span>
+                  <span className="text-zinc-300">If an address differs, we look up its network</span>
+                  <span className="text-zinc-500"> - Our server and an IP lookup provider receive that address</span>
                 </div>
               </div>
             </div>
@@ -494,21 +488,21 @@ export default function LeakTestPage() {
                 <span className="mt-0.5 text-emerald-400">●</span>
                 <div>
                   <span className="text-zinc-300">No Public IPs via WebRTC</span>
-                  <span className="text-zinc-500"> - Your browser is properly blocking WebRTC IP discovery. You are protected.</span>
+                  <span className="text-zinc-500"> - Your browser or an extension hides it. This does not test your VPN.</span>
                 </div>
               </div>
               <div className="flex items-start gap-2">
                 <span className="mt-0.5 text-amber-400">●</span>
                 <div>
                   <span className="text-zinc-300">Local IPs Only</span>
-                  <span className="text-zinc-500"> - WebRTC sees private IPs (192.168.x.x) but not your public IP. Low risk.</span>
+                  <span className="text-zinc-500"> - WebRTC shows private IPs (192.168.x.x) but no public one, so there is nothing to compare.</span>
                 </div>
               </div>
               <div className="flex items-start gap-2">
                 <span className="mt-0.5 text-rose-400">●</span>
                 <div>
-                  <span className="text-zinc-300">Public IP Leaked</span>
-                  <span className="text-zinc-500"> - Your real public IP is exposed. Your VPN is NOT fully protecting you.</span>
+                  <span className="text-zinc-300">Different network</span>
+                  <span className="text-zinc-500"> - With a VPN this is often your own connection. It can also be another exit of the same VPN.</span>
                 </div>
               </div>
             </div>
@@ -537,24 +531,24 @@ export default function LeakTestPage() {
             How to Fix WebRTC, DNS, and IPv6 Leaks
           </h2>
           <p className="text-sm leading-relaxed text-zinc-400">
-            Okay, so you found a leak. Do not panic. Here is exactly how to fix each type:
+            These steps cover the common causes. Run the test again after each change.
           </p>
           <div className="grid gap-4 md:grid-cols-2">
             <div className="rounded-lg border border-zinc-800/60 bg-zinc-900/20 p-4">
               <h3 className="mb-2 text-sm font-medium text-emerald-400">Fix WebRTC Leaks</h3>
               <ul className="space-y-1 text-xs text-zinc-500">
-                <li>• <strong className="text-zinc-400">Chrome:</strong> Install &quot;WebRTC Leak Shield&quot; or &quot;WebRTC Network Limiter&quot;</li>
-                <li>• <strong className="text-zinc-400">Firefox:</strong> Type about:config, search for media.peerconnection.enabled, set to false</li>
-                <li>• <strong className="text-zinc-400">Brave:</strong> Settings → Privacy → Disable WebRTC</li>
-                <li>• <strong className="text-zinc-400">Edge:</strong> Use a browser extension like uBlock Origin</li>
+                <li>• <strong className="text-zinc-400">VPN app:</strong> Turn on its WebRTC or IPv6 leak protection, then reconnect</li>
+                <li>• <strong className="text-zinc-400">Firefox:</strong> Type about:config, search for media.peerconnection.enabled, set to false. Video calls stop working until you change it back</li>
+                <li>• <strong className="text-zinc-400">Brave:</strong> Settings → Privacy and security → WebRTC IP handling policy → Disable non-proxied UDP</li>
+                <li>• <strong className="text-zinc-400">Chrome and Edge:</strong> No built-in switch. Use your VPN&apos;s browser extension if it controls WebRTC</li>
               </ul>
             </div>
             <div className="rounded-lg border border-zinc-800/60 bg-zinc-900/20 p-4">
               <h3 className="mb-2 text-sm font-medium text-sky-400">Fix DNS Leaks</h3>
               <ul className="space-y-1 text-xs text-zinc-500">
                 <li>• Use a VPN with built-in DNS leak protection (most good ones have this)</li>
-                <li>• Set custom DNS: 1.1.1.1 (Cloudflare) or 8.8.8.8 (Google)</li>
-                <li>• Enable DNS over HTTPS (DoH) in your browser</li>
+                <li>• Use the DNS servers your VPN provides. A public resolver such as 1.1.1.1 can bypass them</li>
+                <li>• Check whether DNS over HTTPS in your browser overrides the VPN. This page cannot verify it</li>
                 <li>• Windows: Disable &quot;Smart Multi-Homed Name Resolution&quot;</li>
               </ul>
             </div>
@@ -654,14 +648,4 @@ export default function LeakTestPage() {
       </section>
     </div>
   );
-}
-
-function isPrivateIp(ip: string): boolean {
-  const parts = ip.split('.').map(Number);
-  if (parts.length !== 4) return false;
-  if (parts[0] === 10) return true;
-  if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
-  if (parts[0] === 192 && parts[1] === 168) return true;
-  if (parts[0] === 127) return true;
-  return false;
 }

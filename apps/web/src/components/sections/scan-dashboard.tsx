@@ -4,16 +4,13 @@ import { useState } from 'react';
 import { BookOpen, Fingerprint, FileText } from 'lucide-react';
 import {
   ActionPanel,
-  ConsistencyMatrix,
-  HardwarePanel,
+  CompareStrip,
+  ConnectionReadings,
+  DeviceReadings,
+  FindingsPanel,
   HealthRing,
   IdentityPanel,
-  LeakPanels,
-  NetworkProtocols,
-  RiskBoard,
-  ScanNotice,
-  ScoreSummary,
-  SoftwarePanel
+  ScanNotice
 } from '@/components/sections';
 import { ChatWidget } from '@/components/chat/chat-widget';
 import { ConnectionSummary } from './connection-summary';
@@ -22,7 +19,8 @@ import { demoNotice } from '@/lib/scan-guide';
 import { publicAddress } from '@/lib/connection';
 import { useConnection } from '@/lib/use-connection';
 import { sampleReport } from '@/lib/sample-report';
-import { useLiveReport, useScanTrigger } from '@/lib/use-live-report';
+import { otherChecks } from '@/lib/findings';
+import { useScanSession, useScanTrigger } from '@/lib/use-live-report';
 
 export function ScanDashboard() {
   const connection = useConnection();
@@ -30,7 +28,8 @@ export function ScanDashboard() {
   const [isDemo, setDemo] = useState(false);
   const [hidden, setHidden] = useState(false);
   const scan = useScanTrigger();
-  const { data: current } = useLiveReport();
+  const { data: session } = useScanSession();
+  const { report: current, previous, run } = session ?? {};
   const report = isDemo ? sampleReport : current;
   const isScanning = scan.isPending;
   const online = state !== 'idle' && state !== 'offline';
@@ -42,7 +41,14 @@ export function ScanDashboard() {
   function rescan() {
     if (!navigator.onLine || isScanning) return;
     setDemo(false);
-    scan.mutate();
+    // The visitor asked for this result, so bring it into view once it is rendered.
+    scan.mutate(undefined, {
+      onSuccess: () => requestAnimationFrame(() => {
+        const heading = document.getElementById('scan-result');
+        heading?.focus({ preventScroll: true });
+        heading?.scrollIntoView({ block: 'start' });
+      })
+    });
   }
 
   function switchDemo(show: boolean) {
@@ -86,15 +92,15 @@ export function ScanDashboard() {
       )}
       {scan.isError && !isDemo && (
         <p role="alert" className="rounded-xl border border-rose-500/40 p-4 text-rose-200">
-          Live scan unavailable. A record may already exist. Wait before trying again. {current ? 'Your previous result is still shown.' : 'You can also use the demo.'}
+          Live scan unavailable. No report was saved. Wait a moment and try again. {current ? 'Your previous result is still shown.' : 'You can also use the demo.'}
         </p>
       )}
       {current && !isDemo && (
         <section className="space-y-2 text-sm text-zinc-300">
-          <h2 className="text-lg font-semibold text-zinc-100">{isScanning || scan.isError ? 'Previous scan' : 'Saved scan'} · {new Date(current.meta.timestamp * 1000).toLocaleString()}</h2>
-          <p>This snapshot does not update when your connection changes.</p>
-          {changed && <p className="text-amber-200">The network exit differs from the saved IP. Choose Re-Scan for a new report.</p>}
-          {hidden && <p>Show IP to view saved details that can contain addresses.</p>}
+          <h2 id="scan-result" tabIndex={-1} className="scroll-mt-24 text-lg font-semibold text-zinc-100 focus:outline-none">{isScanning || scan.isError ? 'Previous scan' : 'Your scan'} · {new Date(current.meta.timestamp * 1000).toLocaleString()}</h2>
+          <p>{current.meta.saved === false ? 'This result is only in this tab. It does not update when your connection changes.' : 'This is the copy you saved with a link. It does not update when your connection changes.'}</p>
+          {changed && <p className="text-amber-200">Your public IP is now different from the one in this scan. Choose Re-Scan to compare.</p>}
+          {hidden && <p>Show IP to view details that can contain addresses.</p>}
         </section>
       )}
       {isDemo && (
@@ -105,19 +111,18 @@ export function ScanDashboard() {
         </div>
       )}
       {report && (isDemo || !hidden) && (
-        <div key={report.meta.scan_id} className="grid min-w-0 grid-cols-1 gap-4 [overflow-wrap:anywhere] md:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-zinc-800/80 bg-gradient-to-br from-zinc-950/80 to-zinc-900/60 p-5 md:col-span-2 lg:row-span-2">
-            <HealthRing score={report.score.total} grade={report.score.grade} verdict={report.score.verdict} />
+        <div key={isDemo ? 'demo' : run} className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
+          {!isDemo && previous && <CompareStrip before={previous} after={report} />}
+          <div className="grid items-start gap-4 lg:grid-cols-[19rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
+            <HealthRing score={report.score.total} grade={report.score.grade} verdict={report.score.verdict} gaps={otherChecks(report).missing.filter(note => note.key !== 'dns').length} />
+            <FindingsPanel report={report} />
+            <ActionPanel report={report} onRescan={online ? rescan : undefined} isScanning={isScanning} />
           </div>
-          <IdentityPanel identity={report.identity} />
-          <RiskBoard report={report} className="md:col-span-2" />
-          <ScoreSummary score={report.score} />
-          <NetworkProtocols report={report} />
-          <ActionPanel report={report} onRescan={online ? rescan : undefined} isScanning={isScanning} />
-          <div className="md:col-span-2"><LeakPanels report={report} /></div>
-          <ConsistencyMatrix consistency={report.consistency} />
-          <HardwarePanel report={report} />
-          <SoftwarePanel report={report} />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <IdentityPanel identity={report.identity} />
+            <ConnectionReadings report={report} />
+          </div>
+          <DeviceReadings report={report} />
           <ChatWidget />
         </div>
       )}

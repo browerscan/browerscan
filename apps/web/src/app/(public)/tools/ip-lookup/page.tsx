@@ -18,6 +18,7 @@ interface IpIntelResult {
   is_tor: boolean;
   is_hosting: boolean;
   fraud_score: number;
+  risk_checked?: false;
   coordinates: { lat: number; lon: number } | null;
 }
 
@@ -46,7 +47,9 @@ export default function IpLookupPage() {
     }
   }
 
-  const riskLevel = result
+  const checked = result?.risk_checked !== false;
+  const flag = (on: boolean) => !checked ? { value: 'Not available' } : { value: on ? 'Yes' : 'No', status: !on };
+  const riskLevel = result && checked
     ? result.fraud_score >= 70 ? 'high' : result.fraud_score >= 40 ? 'medium' : 'low'
     : null;
 
@@ -97,14 +100,14 @@ export default function IpLookupPage() {
           className="space-y-4"
         >
           {/* Risk Score Card */}
-          <div className={`rounded-2xl border p-6 ${riskColors[riskLevel!]}`}>
+          <div className={`rounded-2xl border p-6 ${riskLevel ? riskColors[riskLevel] : 'border-zinc-700 bg-zinc-900/60 text-zinc-200'}`}>
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs uppercase tracking-wide opacity-70">Fraud Risk Score</p>
-                <p className="text-4xl font-bold">{result.fraud_score}</p>
+                <p className={checked ? 'text-4xl font-bold' : 'mt-1 text-lg font-semibold'}>{checked ? result.fraud_score : 'Not available'}</p>
               </div>
               <div className="text-right">
-                <p className="text-sm font-medium capitalize">{riskLevel} Risk</p>
+                <p className="text-sm font-medium capitalize">{riskLevel ? `${riskLevel} Risk` : 'Try again later'}</p>
                 <div className="mt-2 flex gap-2">
                   {result.is_proxy && <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs">Proxy</span>}
                   {result.is_vpn && <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs">VPN</span>}
@@ -127,7 +130,7 @@ export default function IpLookupPage() {
                 <Row label="City" value={result.city || 'N/A'} />
                 <Row label="Timezone" value={result.timezone || 'N/A'} />
                 {result.coordinates && (
-                  <Row label="Coordinates" value={`${result.coordinates.lat}, ${result.coordinates.lon}`} mono />
+                  <Row label="Coordinates" value={`${result.coordinates.lat.toFixed(2)}, ${result.coordinates.lon.toFixed(2)}`} mono />
                 )}
               </div>
             </div>
@@ -138,9 +141,9 @@ export default function IpLookupPage() {
               <div className="mt-3 space-y-2">
                 <Row label="ASN" value={result.asn} mono />
                 <Row label="Organization" value={result.org || 'N/A'} />
-                <Row label="Proxy Detected" value={result.is_proxy ? 'Yes' : 'No'} status={!result.is_proxy} />
-                <Row label="VPN Detected" value={result.is_vpn ? 'Yes' : 'No'} status={!result.is_vpn} />
-                <Row label="Tor Exit Node" value={result.is_tor ? 'Yes' : 'No'} status={!result.is_tor} />
+                <Row label="Proxy Detected" {...flag(result.is_proxy)} />
+                <Row label="VPN Detected" {...flag(result.is_vpn)} />
+                <Row label="Tor Exit Node" {...flag(result.is_tor)} />
                 <Row label="Hosting/DC" value={result.is_hosting ? 'Yes' : 'No'} />
               </div>
             </div>

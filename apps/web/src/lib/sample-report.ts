@@ -12,12 +12,13 @@ export const sampleReport: ScanReport = {
     }
   },
   score: {
-    total: 82,
-    grade: 'B',
-    verdict: 'Moderate Risk',
+    total: 50,
+    grade: 'D',
+    verdict: 'Elevated Risk',
     deductions: [
-      { code: 'WEBRTC_LEAK', score: -12, desc: 'Real IP leaked via WebRTC' },
-      { code: 'TZ_MISMATCH', score: -6, desc: 'System timezone differs from IP location' }
+      { code: 'WEBRTC_LEAK', score: -25, desc: 'WebRTC shows an address on another network (182.150.247.57)' },
+      { code: 'TZ_MISMATCH', score: -15, desc: 'Time zone mismatch: IP (America/Los_Angeles), browser (Asia/Shanghai)' },
+      { code: 'VPN_DETECTED', score: -10, desc: 'VPN connection detected' }
     ]
   },
   identity: {
@@ -25,15 +26,15 @@ export const sampleReport: ScanReport = {
     asn: 'AS40065 Sharktech',
     location: 'Los Angeles, US',
     browser: 'Chrome 142',
-    os: 'Mac OS X 10.15',
+    os: 'macOS',
     device: 'Desktop'
   },
   network: {
     risk: {
-      is_proxy: true,
-      is_vpn: false,
+      is_proxy: false,
+      is_vpn: true,
       is_tor: false,
-      fraud_score: 85
+      fraud_score: 45
     },
     protocols: {
       tls_profile: 'TLS 1.3 · AEAD-AES128-GCM-SHA256 · h3',
@@ -41,11 +42,11 @@ export const sampleReport: ScanReport = {
       tls_profile_method: 'cloudflare-edge-metadata',
       tls_version: 'TLS 1.3',
       http_version: 'h3',
-      tcp_os_guess: 'Linux 5.x'
+      tcp_os_guess: 'Not measured'
     },
     leaks: {
-      webrtc: { status: 'LEAK', ip: '182.150.247.57', region: 'CN' },
-      dns: { status: 'SAFE', servers: ['1.1.1.1'] }
+      webrtc: { status: 'LEAK', ip: '182.150.247.57', region: 'China', reason: 'WebRTC used an address on another network or in another country.' },
+      dns: { status: 'UNKNOWN', servers: [] }
     }
   },
   fingerprint: {
@@ -66,15 +67,15 @@ export const sampleReport: ScanReport = {
   consistency: {
     os_check: {
       status: 'PASS',
-      evidence: 'UA (Mac) matches WebGL Renderer (Apple M4)'
+      evidence: 'No conflict between macOS and ANGLE (Apple, ANGLE Metal Renderer: Apple M4)'
     },
     timezone_check: {
       status: 'FAIL',
-      evidence: 'IP (America/Los_Angeles) != System (Asia/Shanghai)'
+      evidence: 'Time zone mismatch: IP (America/Los_Angeles), browser (Asia/Shanghai)'
     },
     language_check: {
-      status: 'WARN',
-      evidence: 'IP is US but Primary Language is Chinese'
+      status: 'PASS',
+      evidence: 'Language (en) matches IP country (US)'
     }
   }
 };

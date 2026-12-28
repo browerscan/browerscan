@@ -17,6 +17,8 @@ export interface IpIntelResult {
   isTor: boolean;
   isHosting: boolean;
   fraudScore: number;
+  /** True when no provider returned proxy, VPN or risk data. False flags and a zero score are then placeholders. */
+  riskUnknown?: boolean;
   lat?: number;
   lon?: number;
 }
@@ -142,6 +144,8 @@ function parseIpInfoResponse(data: IpInfoResponse): IpIntelResult {
   }
 
   return {
+    // Plans without the privacy block return no flags. A positive score still comes from observed data.
+    ...(privacy || fraudScore > 0 ? {} : { riskUnknown: true }),
     ip: data.ip,
     asn,
     org: data.org || 'Unknown',
@@ -149,7 +153,7 @@ function parseIpInfoResponse(data: IpInfoResponse): IpIntelResult {
     countryCode: data.country || 'XX',
     region: data.region || 'Unknown',
     city: data.city || 'Unknown',
-    timezone: data.timezone || 'UTC',
+    timezone: data.timezone || '',
     isProxy,
     isVpn,
     isTor,
@@ -172,6 +176,7 @@ function isDatacenterAsn(asn: string): boolean {
  */
 function createFallbackResult(ip: string): IpIntelResult {
   return {
+    riskUnknown: true,
     ip,
     asn: 'UNKNOWN',
     org: 'Unknown',
@@ -179,7 +184,7 @@ function createFallbackResult(ip: string): IpIntelResult {
     countryCode: 'XX',
     region: 'Unknown',
     city: 'Unknown',
-    timezone: 'UTC',
+    timezone: '',
     isProxy: false,
     isVpn: false,
     isTor: false,
@@ -252,6 +257,7 @@ function getCountryName(code: string): string {
 export function extractCloudflareData(request: Request): {
   ip: string;
   asn: string;
+  asOrganization?: string;
   country: string;
   colo: string;
   tlsVersion: string;
@@ -268,6 +274,7 @@ export function extractCloudflareData(request: Request): {
   return {
     ip: request.headers.get('cf-connecting-ip') || '0.0.0.0',
     asn: cf.asn ? `AS${cf.asn}` : 'UNKNOWN',
+    asOrganization: cf.asOrganization,
     country: cf.country || 'XX',
     colo: cf.colo || 'UNKNOWN',
     tlsVersion: cf.tlsVersion || 'unknown',
@@ -278,5 +285,22 @@ export function extractCloudflareData(request: Request): {
     timezone: cf.timezone,
     lat: cf.latitude,
     lon: cf.longitude
+  };
+}
+
+type EdgeData = ReturnType<typeof extractCloudflareData>;
+
+/** Fill gaps in provider data from the edge request, so an outage is not read as a mismatch. */
+export function withEdgeFallback(intel: IpIntelResult, edge: EdgeData): IpIntelResult {
+  const pick = (value: string, fallback?: string) => (/^(unknown|xx|)$/i.test(value ?? '') && fallback ? fallback : value);
+  return {
+    ...intel,
+    asn: pick(intel.asn, edge.asn),
+    org: pick(intel.org, edge.asOrganization),
+    city: pick(intel.city, edge.city),
+    region: pick(intel.region, edge.region),
+    country: pick(intel.country, edge.country === 'XX' ? undefined : getCountryName(edge.country)),
+    countryCode: pick(intel.countryCode, edge.country),
+    timezone: pick(intel.timezone, edge.timezone)
   };
 }

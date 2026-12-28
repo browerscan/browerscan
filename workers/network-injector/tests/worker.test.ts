@@ -45,6 +45,13 @@ beforeAll(() => {
   globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
     const url = typeof input === 'string' ? input : input.toString();
     if (url.includes('ipinfo.io')) {
+      // A second network, for addresses that WebRTC exposes outside the tunnel.
+      if (url.includes('198.51.100.50')) {
+        return Response.json({
+          ip: '198.51.100.50', city: 'Berlin', region: 'Berlin', country: 'DE',
+          org: 'AS3320 Deutsche Telekom AG', timezone: 'Europe/Berlin'
+        });
+      }
       return new Response(
         JSON.stringify({
           ip: '1.1.1.1',
@@ -324,7 +331,7 @@ describe('Worker: Leak Test Tool', () => {
     expect(payload.data.webrtc.leaked_ips).toContain('198.51.100.50');
   });
 
-  it('returns safe when only private IPs via WebRTC', async () => {
+  it('does not call missing public evidence safe', async () => {
     const env = createEnv();
     const response = await app.request('/api/tools/leak-test', {
       method: 'POST',
@@ -338,7 +345,7 @@ describe('Worker: Leak Test Tool', () => {
     }, env);
 
     const payload = await response.json() as { data: { webrtc: { status: string; local_ips: string[] } } };
-    expect(payload.data.webrtc.status).toBe('SAFE');
+    expect(payload.data.webrtc.status).toBe('UNKNOWN');
     expect(payload.data.webrtc.local_ips.length).toBeGreaterThan(0);
   });
 });
@@ -646,7 +653,7 @@ describe('Worker: IPv6 Leak Detection', () => {
     const response = await app.request('/api/tools/leak-test', {
       method: 'POST',
       body: JSON.stringify({
-        ipv6_address: 'fe80::1234:5678:abcd:efgh'
+        ipv6_address: 'fe80::1234:5678:abcd:ef01'
       }),
       headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': '203.0.113.1' }
     }, env);
@@ -734,7 +741,7 @@ describe('Worker: Edge Cases', () => {
     const response = await app.request('/api/tools/leak-test', {
       method: 'POST',
       body: JSON.stringify({
-        webrtc_ips: ['192.168.1.1', '8.8.8.8', '10.0.0.1', '1.2.3.4']
+        webrtc_ips: ['192.168.1.1', '198.51.100.50', '10.0.0.1', '1.2.3.4']
       }),
       headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': '203.0.113.1' }
     }, env);
@@ -744,7 +751,7 @@ describe('Worker: Edge Cases', () => {
     expect(payload.data.webrtc.status).toBe('LEAK');
     expect(payload.data.webrtc.local_ips).toContain('192.168.1.1');
     expect(payload.data.webrtc.local_ips).toContain('10.0.0.1');
-    expect(payload.data.webrtc.leaked_ips).toContain('8.8.8.8');
+    expect(payload.data.webrtc.leaked_ips).toContain('198.51.100.50');
   });
 });
 
@@ -772,7 +779,7 @@ describe('Worker: Scan Collect Endpoint', () => {
 
 describe('Helper Functions: Private IP Detection', () => {
   // These test the internal isPrivateIp logic via leak detection
-  // Private IPs should be classified as local_ips, not leaked_ips
+  // Private IPs are local_ips, not leaked_ips, and prove nothing about the public address
   it('identifies 10.x.x.x as private', async () => {
     const env = createEnv();
     const response = await app.request('/api/tools/leak-test', {
@@ -782,7 +789,7 @@ describe('Helper Functions: Private IP Detection', () => {
     }, env);
 
     const payload = await response.json() as { data: { webrtc: { status: string; local_ips: string[]; leaked_ips: string[] } } };
-    expect(payload.data.webrtc.status).toBe('SAFE');
+    expect(payload.data.webrtc.status).toBe('UNKNOWN');
     expect(payload.data.webrtc.local_ips).toContain('10.0.0.1');
     expect(payload.data.webrtc.leaked_ips).toHaveLength(0);
   });
@@ -796,7 +803,7 @@ describe('Helper Functions: Private IP Detection', () => {
     }, env);
 
     const payload = await response.json() as { data: { webrtc: { status: string; local_ips: string[]; leaked_ips: string[] } } };
-    expect(payload.data.webrtc.status).toBe('SAFE');
+    expect(payload.data.webrtc.status).toBe('UNKNOWN');
     expect(payload.data.webrtc.local_ips).toContain('172.16.0.1');
     expect(payload.data.webrtc.leaked_ips).toHaveLength(0);
   });
@@ -810,7 +817,7 @@ describe('Helper Functions: Private IP Detection', () => {
     }, env);
 
     const payload = await response.json() as { data: { webrtc: { status: string; local_ips: string[]; leaked_ips: string[] } } };
-    expect(payload.data.webrtc.status).toBe('SAFE');
+    expect(payload.data.webrtc.status).toBe('UNKNOWN');
     expect(payload.data.webrtc.local_ips).toContain('192.168.1.100');
     expect(payload.data.webrtc.leaked_ips).toHaveLength(0);
   });
@@ -824,7 +831,7 @@ describe('Helper Functions: Private IP Detection', () => {
     }, env);
 
     const payload = await response.json() as { data: { webrtc: { status: string; local_ips: string[]; leaked_ips: string[] } } };
-    expect(payload.data.webrtc.status).toBe('SAFE');
+    expect(payload.data.webrtc.status).toBe('UNKNOWN');
     expect(payload.data.webrtc.local_ips).toContain('127.0.0.1');
     expect(payload.data.webrtc.leaked_ips).toHaveLength(0);
   });

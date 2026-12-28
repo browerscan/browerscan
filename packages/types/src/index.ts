@@ -2,6 +2,8 @@ export type ScanMeta = {
   scan_id: string;
   timestamp: number;
   version: string;
+  /** False for a result that exists only in the visitor's tab. Stored reports omit it. */
+  saved?: false;
   server?: {
     colo?: string;
     http_protocol?: string;
@@ -38,6 +40,8 @@ export type NetworkRisk = {
   is_vpn: boolean;
   is_tor: boolean;
   fraud_score: number;
+  /** False when no provider answered, so the flags above are not evidence. Older reports omit it. */
+  checked?: boolean;
 };
 
 export type ProtocolFingerprints = {
@@ -55,7 +59,7 @@ export type ProtocolFingerprints = {
 export type LeakStatus = 'SAFE' | 'LEAK' | 'WARN' | 'UNKNOWN';
 
 export type LeakTelemetry = {
-  webrtc: { status: LeakStatus; ip: string; region: string };
+  webrtc: { status: LeakStatus; ip: string; region: string; reason?: string };
   dns: { status: LeakStatus; servers: string[] };
 };
 
@@ -214,4 +218,130 @@ export function containsReportData(text: string): boolean {
     || /\b(?:scan_id|report_blob|canvas_hash|fonts_hash|audio_hash|webrtc_ips|webgl_renderer|user_agent)["']?\s*[:=]/i.test(decoded)
     || /\b(?:\d{1,3}\.){3}\d{1,3}\b/.test(decoded)
     || /(?:[a-f\d]{0,4}:){3,}[a-f\d:]+|\b[a-f\d]{1,4}::[a-f\d]*\b|::[a-f\d]{1,4}\b/i.test(decoded);
+}
+
+// ============================================
+// Scoring rules (single source of truth)
+// ============================================
+
+export type ScoringRule = {
+  code: string;
+  label: string;
+  /** Points added to the score (negative). */
+  score: number;
+  category: 'Network' | 'Leak' | 'Consistency' | 'Automation';
+  /** Plain-language trigger, matching the worker's check. */
+  condition: string;
+  /** False when BrowserScan never measures the input today, so the rule cannot fire. */
+  measured: boolean;
+};
+
+/**
+ * Every deduction the worker can apply. `scoring.ts`, the home page and the
+ * methodology page all read this table; change a value here, not in copy.
+ */
+export const SCORING_RULES = {
+  IP_RISK: {
+    code: 'IP_RISK',
+    label: 'IP risk',
+    score: -20,
+    category: 'Network',
+    condition: 'IP intelligence reports a proxy, a Tor exit, or a fraud score above 75',
+    measured: true
+  },
+  VPN_DETECTED: {
+    code: 'VPN_DETECTED',
+    label: 'VPN',
+    score: -10,
+    category: 'Network',
+    condition: 'IP intelligence reports a VPN (only when IP risk did not apply)',
+    measured: true
+  },
+  WEBRTC_LEAK: {
+    code: 'WEBRTC_LEAK',
+    label: 'WebRTC leak',
+    score: -25,
+    category: 'Leak',
+    condition: 'WebRTC exposes a public IP on a different network or in a different country from the connection IP',
+    measured: true
+  },
+  DNS_LEAK: {
+    code: 'DNS_LEAK',
+    label: 'DNS leak',
+    score: -10,
+    category: 'Leak',
+    condition: 'A DNS leak is confirmed. Not measured: DNS is always reported as not determined',
+    measured: false
+  },
+  TZ_MISMATCH: {
+    code: 'TZ_MISMATCH',
+    label: 'Timezone mismatch',
+    score: -15,
+    category: 'Consistency',
+    condition: 'The browser and IP time zones are more than one hour apart',
+    measured: true
+  },
+  OS_MISMATCH: {
+    code: 'OS_MISMATCH',
+    label: 'OS mismatch',
+    score: -15,
+    category: 'Consistency',
+    condition: 'The WebGL GPU contradicts the OS in the User-Agent (for example an Apple GPU on Windows)',
+    measured: true
+  },
+  LANG_MISMATCH: {
+    code: 'LANG_MISMATCH',
+    label: 'Language mismatch',
+    score: -5,
+    category: 'Consistency',
+    condition: 'No browser language is common in the IP country',
+    measured: true
+  },
+  LANG_WARN: {
+    code: 'LANG_WARN',
+    label: 'Language warning',
+    score: -2,
+    category: 'Consistency',
+    condition: 'Only a secondary browser language fits the IP country, or English is the main language where it is not listed',
+    measured: true
+  },
+  OPEN_PORTS: {
+    code: 'OPEN_PORTS',
+    label: 'Open ports',
+    score: -10,
+    category: 'Network',
+    condition: 'SSH, RDP or VNC is reachable. Not measured: Workers cannot probe ports',
+    measured: false
+  },
+  BOT_DETECTED: {
+    code: 'BOT_DETECTED',
+    label: 'Automation signals',
+    score: -30,
+    category: 'Automation',
+    condition: 'navigator.webdriver is set or headless-browser markers are present',
+    measured: true
+  }
+} as const satisfies Record<string, ScoringRule>;
+
+export type ScoringRuleCode = keyof typeof SCORING_RULES;
+
+export type GradeBand = { grade: string; min: number; verdict: string };
+
+/** Ordered high to low; the first band whose `min` the score reaches applies. */
+export const GRADE_BANDS: readonly GradeBand[] = [
+  { grade: 'A+', min: 95, verdict: 'Low Risk' },
+  { grade: 'A', min: 90, verdict: 'Low Risk' },
+  { grade: 'A-', min: 85, verdict: 'Low Risk' },
+  { grade: 'B+', min: 80, verdict: 'Moderate Risk' },
+  { grade: 'B', min: 75, verdict: 'Moderate Risk' },
+  { grade: 'B-', min: 70, verdict: 'Moderate Risk' },
+  { grade: 'C+', min: 65, verdict: 'Elevated Risk' },
+  { grade: 'C', min: 60, verdict: 'Elevated Risk' },
+  { grade: 'C-', min: 55, verdict: 'Elevated Risk' },
+  { grade: 'D', min: 50, verdict: 'Elevated Risk' },
+  { grade: 'F', min: 0, verdict: 'High Risk' }
+];
+
+export function gradeBandFor(score: number): GradeBand {
+  return GRADE_BANDS.find((band) => score >= band.min) ?? GRADE_BANDS[GRADE_BANDS.length - 1];
 }

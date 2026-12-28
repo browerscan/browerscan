@@ -21,74 +21,48 @@ function getRTCPeerConnection(): RTCPeerConnectionType | undefined {
   return window.RTCPeerConnection || win.webkitRTCPeerConnection || win.mozRTCPeerConnection;
 }
 
-export async function getWebRTCIPs(): Promise<string[]> {
+/** Read the connection address of an ICE candidate. mDNS names (".local") hide it and are skipped. */
+export function candidateAddress({ address, candidate }: { address?: string | null; candidate: string }): string | undefined {
+  // candidate:<foundation> <component> <protocol> <priority> <address> <port> typ <type> ...
+  const value = (address || candidate.split(' ')[4] || '').replace(/%.*$/, '');
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(value)) return value;
+  if (/^[0-9a-f:.]+$/i.test(value) && value.includes(':')) return value.toLowerCase();
+}
+
+export type WebRTCReading = { ips: string[]; complete: boolean };
+
+/** Collect candidate addresses. `complete` is false when gathering stopped early or is unavailable. */
+export function gatherWebRTC(timeoutMs = 4000): Promise<WebRTCReading> {
   return new Promise((resolve) => {
     const ips = new Set<string>();
-    const timeout = setTimeout(() => {
-      resolve(Array.from(ips));
-    }, 3000); // 3 second timeout
+    let pc: RTCPeerConnection | undefined;
+    const finish = (complete: boolean) => {
+      clearTimeout(timeout);
+      if (pc) {
+        pc.onicecandidate = pc.onicegatheringstatechange = null;
+        pc.close();
+      }
+      resolve({ ips: [...ips], complete });
+    };
+    const timeout = setTimeout(() => finish(false), timeoutMs);
 
     try {
       const PeerConnection = getRTCPeerConnection();
-
-      if (!PeerConnection) {
-        clearTimeout(timeout);
-        resolve([]);
-        return;
-      }
-
-      const pc = new PeerConnection({
-        iceServers: STUN_SERVERS.map(url => ({ urls: url }))
-      });
-
-      // Create data channel to trigger ICE gathering
+      if (!PeerConnection) return finish(false);
+      pc = new PeerConnection({ iceServers: STUN_SERVERS.map(urls => ({ urls })) });
+      // A data channel is enough to start candidate gathering.
       pc.createDataChannel('');
-
-      // Handle ICE candidates
-      pc.onicecandidate = (event: RTCPeerConnectionIceEvent) => {
-        if (!event.candidate) {
-          // ICE gathering complete
-          clearTimeout(timeout);
-          pc.close();
-          resolve(Array.from(ips));
-          return;
-        }
-
-        const candidate = event.candidate.candidate;
-        const ipMatch = candidate.match(/([0-9]{1,3}\.){3}[0-9]{1,3}/);
-
-        if (ipMatch) {
-          const ip = ipMatch[0];
-          ips.add(ip);
-        }
-
-        // Also check for IPv6
-        const ipv6Match = candidate.match(/([a-f0-9]{1,4}:){7}[a-f0-9]{1,4}/i);
-        if (ipv6Match) {
-          ips.add(ipv6Match[0]);
-        }
+      pc.onicecandidate = ({ candidate }) => {
+        if (!candidate) return finish(true);
+        const ip = candidateAddress(candidate);
+        if (ip) ips.add(ip);
       };
-
       pc.onicegatheringstatechange = () => {
-        if (pc.iceGatheringState === 'complete') {
-          clearTimeout(timeout);
-          pc.close();
-          resolve(Array.from(ips));
-        }
+        if (pc?.iceGatheringState === 'complete') finish(true);
       };
-
-      // Create offer to start ICE gathering
-      pc.createOffer()
-        .then((offer: RTCSessionDescriptionInit) => pc.setLocalDescription(offer))
-        .catch(() => {
-          clearTimeout(timeout);
-          pc.close();
-          resolve(Array.from(ips));
-        });
-    } catch (error) {
-      console.error('WebRTC detection error:', error);
-      clearTimeout(timeout);
-      resolve([]);
+      pc.createOffer().then(offer => pc?.setLocalDescription(offer)).catch(() => finish(false));
+    } catch {
+      finish(false);
     }
   });
 }

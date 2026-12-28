@@ -41,6 +41,20 @@ export function printResponse(report: ScanReport) {
   });
 }
 
+const NOT_MEASURED = '<span class="status-badge status-badge-none">NOT MEASURED</span>';
+
+function flagBadge(on: boolean, tone: 'fail' | 'warn', checked: boolean) {
+  if (!checked) return NOT_MEASURED;
+  return `<span class="status-badge status-badge-${on ? tone : 'pass'}">${on ? 'YES' : 'NO'}</span>`;
+}
+
+/** Older reports stored SAFE without an address when nothing was observed. */
+function leakBadge(status: string, ip?: string) {
+  if (status === 'LEAK') return '<span class="status-badge status-badge-fail">DIFFERENT NETWORK</span>';
+  if (status === 'WARN') return '<span class="status-badge status-badge-none">SAME NETWORK</span>';
+  return status === 'SAFE' && ip ? '<span class="status-badge status-badge-pass">MATCH</span>' : NOT_MEASURED;
+}
+
 function renderHtml(report: ScanReport, nonce: string, policy: string): string {
   const dateFormatted = new Date(report.meta.timestamp * 1000).toLocaleDateString('en-US', {
     year: 'numeric',
@@ -50,6 +64,14 @@ function renderHtml(report: ScanReport, nonce: string, policy: string): string {
     minute: '2-digit',
     timeZoneName: 'short',
   });
+  const { webrtc } = report.network.leaks;
+  const riskChecked = report.network.risk.checked !== false;
+  // DNS is never measured, so it is stated in its own section and not counted here.
+  const gaps = [
+    !riskChecked,
+    webrtc.status !== 'LEAK' && !(webrtc.status === 'SAFE' && webrtc.ip) && webrtc.status !== 'WARN',
+    ...Object.values(report.consistency).map(check => !['PASS', 'WARN', 'FAIL'].includes(check.status))
+  ].filter(Boolean).length;
   const gradeColor = getGradeColor(report.score.grade);
   const gradeColorLight = getGradeColorLight(report.score.grade);
 
@@ -248,6 +270,10 @@ function renderHtml(report: ScanReport, nonce: string, policy: string): string {
       background: #fef2f2;
       color: #ef4444;
     }
+    .status-badge-none {
+      background: #f4f4f5;
+      color: #3f3f46;
+    }
     .status-badge-warn {
       background: #fffbeb;
       color: #f59e0b;
@@ -384,9 +410,10 @@ function renderHtml(report: ScanReport, nonce: string, policy: string): string {
       </div>
       <div class="score-details">
         <h2>Browser Trust Score Analysis</h2>
-        <div class="verdict">${escapeHtml(report.score.verdict)}</div>
+        <div class="verdict">${escapeHtml(gaps > 0 && report.score.total >= 85 ? 'Incomplete result' : report.score.verdict)}</div>
         <div class="score-meta">
           ${report.score.deductions.length} issue${report.score.deductions.length !== 1 ? 's' : ''} detected
+          ${gaps > 0 ? `&bull; ${gaps} check${gaps !== 1 ? 's' : ''} not completed` : ''}
           &bull; Version ${escapeHtml(report.meta.version)}
         </div>
       </div>
@@ -428,33 +455,27 @@ function renderHtml(report: ScanReport, nonce: string, policy: string): string {
         <div class="data-item">
           <div class="data-label">Proxy Detected</div>
           <div class="data-value">
-            <span class="status-badge ${report.network.risk.is_proxy ? 'status-badge-fail' : 'status-badge-pass'}">
-              ${report.network.risk.is_proxy ? 'YES' : 'NO'}
-            </span>
+            ${flagBadge(report.network.risk.is_proxy, 'fail', riskChecked)}
           </div>
         </div>
         <div class="data-item">
           <div class="data-label">VPN Detected</div>
           <div class="data-value">
-            <span class="status-badge ${report.network.risk.is_vpn ? 'status-badge-warn' : 'status-badge-pass'}">
-              ${report.network.risk.is_vpn ? 'YES' : 'NO'}
-            </span>
+            ${flagBadge(report.network.risk.is_vpn, 'warn', riskChecked)}
           </div>
         </div>
         <div class="data-item">
           <div class="data-label">Tor Exit Node</div>
           <div class="data-value">
-            <span class="status-badge ${report.network.risk.is_tor ? 'status-badge-fail' : 'status-badge-pass'}">
-              ${report.network.risk.is_tor ? 'YES' : 'NO'}
-            </span>
+            ${flagBadge(report.network.risk.is_tor, 'fail', riskChecked)}
           </div>
         </div>
         <div class="data-item">
           <div class="data-label">Fraud Score</div>
           <div class="data-value">
-            <span class="status-badge ${report.network.risk.fraud_score > 75 ? 'status-badge-fail' : report.network.risk.fraud_score > 50 ? 'status-badge-warn' : 'status-badge-pass'}">
+            ${riskChecked ? `<span class="status-badge ${report.network.risk.fraud_score > 75 ? 'status-badge-fail' : report.network.risk.fraud_score > 50 ? 'status-badge-warn' : 'status-badge-pass'}">
               ${escapeHtml(report.network.risk.fraud_score)}/100
-            </span>
+            </span>` : NOT_MEASURED}
           </div>
         </div>
         <div class="data-item">
@@ -488,18 +509,15 @@ function renderHtml(report: ScanReport, nonce: string, policy: string): string {
         <div class="data-item">
           <div class="data-label">WebRTC Status</div>
           <div class="data-value">
-            <span class="status-badge ${report.network.leaks.webrtc.status === 'LEAK' ? 'status-badge-fail' : 'status-badge-pass'}">
-              ${escapeHtml(report.network.leaks.webrtc.status)}
-            </span>
+            ${leakBadge(webrtc.status, webrtc.ip)}
+            ${webrtc.reason ? `<div style="margin-top:4px;font-size:11px;color:#52525b;">${escapeHtml(webrtc.reason)}</div>` : ''}
             ${report.network.leaks.webrtc.status === 'LEAK' ? `<div style="margin-top:4px;font-size:11px;color:#71717a;">${escapeHtml(report.network.leaks.webrtc.ip || '')}</div>` : ''}
           </div>
         </div>
         <div class="data-item">
           <div class="data-label">DNS Status</div>
           <div class="data-value">
-            <span class="status-badge ${report.network.leaks.dns.status === 'LEAK' ? 'status-badge-fail' : 'status-badge-pass'}">
-              ${escapeHtml(report.network.leaks.dns.status)}
-            </span>
+            ${report.network.leaks.dns.status === 'LEAK' ? leakBadge('LEAK') : NOT_MEASURED}
           </div>
         </div>
       </div>

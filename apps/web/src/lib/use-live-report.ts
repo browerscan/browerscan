@@ -18,25 +18,37 @@ async function fetchScan(scanId: string): Promise<ScanReport> {
   return json.data;
 }
 
-/**
- * Start a new scan and collect fingerprints
- */
-async function performNewScan(): Promise<ScanReport> {
-  // Dynamically import fingerprint module (client-side only)
-  const { performScan } = await import('./fingerprint');
-  const result = await performScan(workerOrigin);
-  const report = result.report as ScanReport | undefined;
-  if (!report || !isReportId(report.meta?.scan_id) || report.meta.scan_id !== result.scan_id ||
-      !report.identity || !report.network || !report.fingerprint || !report.consistency ||
-      !Number.isFinite(report.score?.total)) {
+type Reading = import('./fingerprint').BrowserFingerprint;
+
+function completeReport(value: unknown): ScanReport {
+  const report = value as ScanReport | undefined;
+  if (!report || !isReportId(report.meta?.scan_id) || !report.identity || !report.network ||
+      !report.fingerprint || !report.consistency || !Number.isFinite(report.score?.total)) {
     throw new Error('The scan service returned an incomplete report.');
   }
   return report;
 }
 
-/** Observe only scans completed in this page session. A shared IP cannot identify a visitor. */
+/** One finished scan. Report and readings always belong together, and `run` tells scans apart. */
+type Session = { run: string; report: ScanReport; reading: Reading; previous?: ScanReport };
+const SESSION = ['scan-session'];
+
+async function performNewScan() {
+  // Dynamically import fingerprint module (client-side only)
+  const { performScan } = await import('./fingerprint');
+  const { report, reading } = await performScan(workerOrigin);
+  return { report: completeReport(report), reading };
+}
+
+/** The scan completed in this tab. Memory only. A shared IP cannot identify a visitor. */
+export function useScanSession() {
+  return useQuery<Session>({ queryKey: SESSION, queryFn: skipToken, gcTime: Infinity });
+}
+
+const currentReport = (session: Session) => session.report;
+
 export function useLiveReport() {
-  return useQuery<ScanReport>({ queryKey: ['scan-report'], queryFn: skipToken });
+  return useQuery<Session, Error, ScanReport>({ queryKey: SESSION, queryFn: skipToken, gcTime: Infinity, select: currentReport });
 }
 
 /**
@@ -47,9 +59,27 @@ export function useScanTrigger() {
 
   return useMutation({
     mutationFn: performNewScan,
-    onSuccess: (data) => {
-      queryClient.setQueryData(['scan-report'], data);
+    onSuccess: ({ report, reading }) => {
+      queryClient.setQueryData<Session>(SESSION, before => ({
+        run: crypto.randomUUID(), report, reading, previous: before?.report
+      }));
     }
+  });
+}
+
+/** Store the scan in this tab as a shareable report, then show exactly the stored copy. */
+export function useSaveReport() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const session = queryClient.getQueryData<Session>(SESSION);
+      if (!session) throw new Error('Scan again before creating a link');
+      const { saveScan } = await import('./fingerprint');
+      const report = completeReport(await saveScan(workerOrigin, session.reading, session.report.identity.ip));
+      return { run: session.run, report };
+    },
+    // A scan finished in the meantime stays on screen.
+    onSuccess: ({ run, report }) => queryClient.setQueryData<Session>(SESSION, now => now?.run === run ? { ...now, report } : now)
   });
 }
 

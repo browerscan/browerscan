@@ -5,7 +5,7 @@ export function webRtcStatus({ webrtc }: LeakTelemetry) {
   if (!publicAddress(webrtc.ip) || webrtc.status === 'UNKNOWN') return 'Unknown';
   if (webrtc.status === 'LEAK') return 'Different IP';
   if (webrtc.status === 'SAFE') return 'Match';
-  return 'Inconclusive';
+  return webrtc.status === 'WARN' ? 'Same network' : 'Inconclusive';
 }
 
 export function riskItems(report: ScanReport) {
@@ -18,11 +18,11 @@ export function riskItems(report: ScanReport) {
     {
       label: 'WebRTC', status: rtc,
       description: rtc === 'Different IP' ? 'A WebRTC address differed from the scan IP.'
-        : rtc === 'Match' ? 'The observed address matched the scan IP.' : 'No conclusive address comparison.',
+        : rtc === 'Match' ? 'The observed address matched the scan IP.' : leaks.webrtc.reason ?? 'No conclusive address comparison.',
       tone: rtc === 'Different IP' ? 'risk' : rtc === 'Match' ? 'safe' : 'info'
     },
     {
-      label: 'Network flags', status: flags.join(', ') || 'None reported',
+      label: 'Network flags', status: risk.checked === false ? 'Not measured' : flags.join(', ') || 'None reported',
       description: 'Proxy, VPN and Tor indicators reported at scan time.',
       tone: flags.length ? 'warn' : 'info'
     },

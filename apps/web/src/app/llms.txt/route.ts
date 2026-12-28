@@ -15,7 +15,7 @@ export function GET() {
     '## Public guidance',
     '',
     '- With JavaScript, the dashboard reads this connection once from the same site. Refresh IP checks again. No fingerprint scan, external IP lookup or report is needed. A request from an assistant sees its own network exit.',
-    '- [Scan or demo](' + SITE_URL + '/) — Let the visitor choose. A live scan sends and saves personal data. The demo uses sample values.',
+    '- [Scan or demo](' + SITE_URL + '/) — Let the visitor choose. A live scan sends personal data and saves a report only if the visitor creates a share link. The demo uses sample values.',
     '- [Browser fingerprint guide](' + SITE_URL + '/index.md) — Explain a warning, a failed scan or how to share a finding safely.',
     '',
     printGuideMarkdown(SITE_URL),

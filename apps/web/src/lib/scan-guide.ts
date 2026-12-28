@@ -2,7 +2,7 @@ export const brand = 'BrowserScan';
 export const homeTitle = 'BrowserScan — Public IP, browser fingerprint and trust score';
 export const overview = 'BrowserScan shows the public IP your browser uses to reach this site. A separate live scan checks browser fingerprints, network signals and WebRTC leaks.';
 export const updated = '2026-12-28';
-export const scanNotice = 'Starting a scan saves your IP address and browser fingerprint. It sends signals to BrowserScan and your IP to lookup and WebRTC services. Anyone with the report ID or link can read the full report. Automatic deletion is unconfirmed. There is no self-service deletion.';
+export const scanNotice = 'A scan sends your IP address and browser readings to BrowserScan, and your IP to lookup and WebRTC services. The result stays in this tab. We save a report only if you create a share link.';
 export const demoNotice = 'The demo makes no measurements. Sample data only.';
 
 export const guide = [
@@ -12,11 +12,11 @@ export const guide = [
   },
   {
     title: 'Why do I see only one address?',
-    text: 'The request used either IPv4 or IPv6. It cannot tell you whether the other one works. HTTP and TLS describe this connection. Browser and platform labels come from the request header and can be inaccurate. IP Lookup sends an address to a provider only when you submit the form.'
+    text: 'The request used either IPv4 or IPv6. It cannot tell you whether the other one works. HTTP and TLS describe this connection. Browser and platform labels come from the request header and can be inaccurate. Your time zone is read in the page and is not sent unless you start a scan. Browsers send their languages with every request. IP Lookup sends an address to a provider only when you submit the form.'
   },
   {
     title: 'Which option should I choose?',
-    text: 'Choose View labeled demo to learn how the report works. For your own results, open this page in the browser you want to check. Choose Start live scan only if you agree to send and save the data described above. You can read this guide without JavaScript. The interactive options require JavaScript.'
+    text: 'Choose View labeled demo to learn how the report works. For your own results, open this page in the browser you want to check. Choose Start live scan if you agree to send the data described above. The result is not saved unless you create a share link. You can read this guide without JavaScript. The interactive options require JavaScript.'
   },
   {
     title: 'How do I read the score?',
@@ -28,14 +28,14 @@ export const guide = [
   },
   {
     title: 'Where is my previous report?',
-    text: 'Use the original tab or the private link you saved. The latest-report address no longer uses a shared IP to select a scan. A link opens a separate saved result only when you choose to view it. A demo cannot recover a report.'
+    text: 'A result stays in the tab where you ran the scan, until you reload or close it. If you created a link, use that link. The latest-report address no longer uses a shared IP to select a scan. A link opens a separate saved result only when you choose to view it. A demo cannot recover a report.'
   },
   {
     title: 'How can I share a finding safely?',
-    text: 'Describe the warning in words. Leave out report links, IDs, IP addresses and fingerprint values. A report link can grant access without a password. Clearing browser data does not remove the saved report, revoke its link or delete separate print copies.'
+    text: 'Use Copy summary in your result. It lists the findings and leaves out addresses, hashes and links. Do not post a report link in public. A report link can grant access without a password. Clearing browser data does not remove the saved report, revoke its link or delete separate print copies.'
   },
   {
     title: 'What if a scan fails?',
-    text: 'An interrupted scan may already have saved a record. A missing result does not prove deletion. If the service is busy, wait before trying again. Starting another live scan creates a separate record. Use the demo if you only need an example.'
+    text: 'An interrupted scan saves no report. If the service is busy, wait before trying again. Use the demo if you only need an example.'
   }
 ];

@@ -16,12 +16,12 @@ test.describe('BrowserScan Homepage', () => {
     await expect(page.getByRole('region', { name: 'Trust score visualization' })).toHaveCount(0);
     await page.getByRole('button', { name: 'View labeled demo' }).click();
     await expect(page.getByText('Identity', { exact: true })).toBeVisible();
-    await expect(page.getByText('Deduction Log', { exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: /things? to look at/ })).toBeVisible();
   });
 
   test('health ring displays the labeled demo score', async ({ page }) => {
     await page.getByRole('button', { name: 'View labeled demo' }).click();
-    await expect(page.getByRole('img', { name: /Trust score: 82 out of 100/ })).toBeVisible();
+    await expect(page.getByRole('img', { name: /Trust score: 50 out of 100/ })).toBeVisible();
   });
 
   test('page has proper meta title', async ({ page }) => {
@@ -176,7 +176,7 @@ test.describe('PDF Generator Tool', () => {
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('button', { name: 'Start live scan' })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'View labeled demo' })).toBeEnabled();
-    await expect(page.getByText(/Automatic deletion is unconfirmed/)).toBeVisible();
+    await expect(page.getByText(/We save a report only if you create a share link/)).toBeVisible();
   });
 
   test('invalid print requests fail without returning a report or a success placeholder', async ({ request }) => {

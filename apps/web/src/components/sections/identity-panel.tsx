@@ -65,14 +65,14 @@ export function IdentityPanel({ identity }: IdentityPanelProps) {
   }, [identity, toast]);
 
   return (
-    <Card className="col-span-1 space-y-4 md:col-span-2">
+    <Card className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <CardTitle>Identity</CardTitle>
         <div className="flex items-center gap-3">
           <span className="hidden text-xs text-zinc-400 lg:block">Digital fingerprint snapshot</span>
           <button
             onClick={handleCopyAll}
-            className="flex items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-800/50 px-2 py-1 text-xs text-zinc-400 transition-colors hover:border-zinc-600 hover:bg-zinc-800 hover:text-zinc-300"
+            className="flex min-h-11 items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800/50 px-3 text-sm text-zinc-200 transition-colors hover:border-zinc-600 hover:bg-zinc-800 hover:text-zinc-300"
             aria-label="Copy all identity data"
           >
             <CopyIcon className="h-3 w-3" />
@@ -110,11 +110,11 @@ export function IdentityPanel({ identity }: IdentityPanelProps) {
             aria-label={key === 'ip' && !revealedIp ? 'Reveal IP at scan time' : `Copy ${label}: ${identity[key]}`}
           >
             <div className="flex items-center justify-between">
-              <p className="text-[11px] uppercase tracking-[0.3em] text-zinc-500">{label}</p>
+              <p className="text-sm text-zinc-400">{label}</p>
               {copyable && (
                 <span className={cn(
-                  'flex items-center gap-1 text-[10px] transition-opacity',
-                  copiedKey === key ? 'text-emerald-400 opacity-100' : 'text-zinc-500 opacity-0 group-hover:opacity-100'
+                  'flex items-center gap-1 text-xs',
+                  copiedKey === key ? 'text-emerald-300' : 'text-zinc-400'
                 )}>
                   {copiedKey === key ? (
                     <>
@@ -124,7 +124,7 @@ export function IdentityPanel({ identity }: IdentityPanelProps) {
                   ) : (
                     <>
                       <CopyIcon className="h-3 w-3" />
-                      {key === 'ip' && !revealedIp ? 'Click to reveal' : 'Click to copy'}
+                      {key === 'ip' && !revealedIp ? 'Reveal' : 'Copy'}
                     </>
                   )}
                 </span>

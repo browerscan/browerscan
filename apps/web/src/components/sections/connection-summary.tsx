@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowUpRight, Globe2, Monitor } from 'lucide-react';
 import type { ScanReport } from '@browserscan/types';
 import type { Connection } from '@/lib/connection';
+import { useLocalSettings } from '@/lib/use-local-settings';
 import { ScanConsole, type ScanConsoleState } from './scan-console';
 
 const shortcut = 'inline-flex min-h-8 items-center gap-1 text-sm font-medium text-emerald-300 hover:underline';
@@ -22,6 +23,7 @@ export function ConnectionSummary({ connection, state, report }: {
   state: ScanConsoleState;
   report?: ScanReport;
 }) {
+  const settings = useLocalSettings();
   return (
     <div className="grid divide-y divide-zinc-800 md:grid-cols-2 md:divide-x md:divide-y-0">
       <section className={section}>
@@ -33,19 +35,18 @@ export function ConnectionSummary({ connection, state, report }: {
           <Fact label="Exit country" value={connection?.country} />
           <Fact label="Protocol" value={[connection?.http, connection?.tls].filter(Boolean).join(' · ')} />
         </dl>
-        <p className="text-xs leading-5 text-zinc-400 sm:text-sm">This estimate can reflect a VPN’s location.</p>
+        <p className="text-xs leading-5 text-zinc-400 sm:text-sm">The country can be your VPN’s. Your time zone is only read in this page.</p>
       </section>
       <section className={section}>
         <div className="flex flex-wrap items-center justify-between gap-x-2">
           <h2 className={heading}><Monitor size={19} aria-hidden className="text-sky-300" />Browser &amp; checks</h2>
           <Link href="/tools/leak-test" prefetch={false} className={shortcut}>Leak test <ArrowUpRight size={15} aria-hidden /></Link>
         </div>
-        {connection?.browser || connection?.platform ? (
-          <dl className="space-y-1 sm:space-y-3">
-            <Fact label="Browser" value={connection.browser} />
-            <Fact label="Platform" value={connection.platform} />
-          </dl>
-        ) : <p className="text-sm text-zinc-400">Browser details are unavailable from this request.</p>}
+        <dl className="space-y-1 sm:space-y-3">
+          <Fact label="Browser" value={[connection?.browser, connection?.platform].filter(Boolean).join(' · ')} />
+          <Fact label="Time zone" value={settings?.timezone} />
+          <Fact label="Languages" value={settings?.languages} />
+        </dl>
         <ScanConsole state={state} />
         {report && (
           <div className="flex flex-wrap items-center gap-x-4">

@@ -143,11 +143,11 @@ test('explains report access before the initial scan and rescan', async ({ page 
     if (new URL(request.url()).pathname.startsWith('/api/')) scans.push(request.method());
   });
   const response = await page.goto('/');
-  expect(await response!.text()).toContain('Automatic deletion is unconfirmed');
-  const notice = page.getByText(/Starting a scan saves your IP address/);
+  expect(await response!.text()).toContain('We save a report only if you create a share link');
+  const notice = page.getByText(/A scan sends your IP address and browser readings/);
   await expect(notice).toBeVisible();
-  await expect(notice).toContainText('Anyone with the report ID');
-  await expect(notice).toContainText('There is no self-service deletion');
+  await expect(notice).toContainText('your IP to lookup and WebRTC services');
+  await expect(notice).toContainText('The result stays in this tab');
   await expect(page.getByRole('button', { name: 'Start live scan' })).toBeVisible();
   expect(await notice.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await expect(page.getByText(/The demo makes no measurements/)).toBeInViewport({ ratio: 1 });
@@ -183,7 +183,7 @@ test('public guide and safe choices work without client scripts', async ({ brows
     await expect(page.getByRole('button', { name: 'Copy IP' })).toBeDisabled();
     await expect(page.locator('[data-private="ip"]')).toHaveCount(0);
     await expect(page.getByText(/An assistant can explain/)).toBeVisible();
-    await expect(page.getByText(/Automatic deletion is unconfirmed/)).toBeVisible();
+    await expect(page.getByText(/We save a report only if you create a share link/)).toBeVisible();
     await expect(page.getByText(/The demo makes no measurements/)).toBeVisible();
     await page.getByRole('link', { name: 'Read as Markdown' }).click();
     await expect(page).toHaveURL(/index\.md$/);
@@ -240,7 +240,7 @@ test('public print guidance agrees before JavaScript and distinguishes saving fr
       'same tab and browser session', 'No live report in this tab', 'Review scan options',
       'Generate PDF Report', 'Save as PDF', 'print view in your browser',
       'do not fetch the report again, upload it or save a new server copy',
-      'The original live scan is saved on the server.', 'Removal of those copies is unconfirmed.',
+      'A live scan is not saved unless you create a share link.', 'Removal of those copies is unconfirmed.',
       'Automatic deletion is unconfirmed.', 'Keep the file private.'
     ];
     for (const path of ['/tools/pdf-gen', '/knowledge/privacy']) {

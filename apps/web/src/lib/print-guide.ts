@@ -6,9 +6,9 @@ export const printGuide = {
   empty: 'If you see “No live report in this tab”, choose Review scan options. Read the privacy notice before deciding whether to start a live scan. An empty tab does not mean a saved report was deleted.',
   save: 'Choose Export PDF on the dashboard or Generate PDF Report in the PDF tool. In the new print view, select Save as PDF, then choose the PDF destination and save the file in your browser’s print dialog.',
   local: 'The dashboard and PDF tool build the print view in your browser from the report already in this tab. They do not fetch the report again, upload it or save a new server copy.',
-  original: 'The original live scan is saved on the server. Older print links read the saved scan on demand. Earlier versions saved separate HTML copies on the server. Removal of those copies is unconfirmed.',
-  deletion: 'Automatic deletion is unconfirmed. BrowserScan cannot guarantee a deletion date. Clearing browser data does not delete server records or revoke report links. There is no self-service deletion.',
-  privacy: 'The saved PDF can contain your IP address, location and browser fingerprint. Keep the file private. Anyone with the report ID can read the full saved report without signing in.'
+  original: 'A live scan is not saved unless you create a share link. That saves a report on the server. Older print links read the saved scan on demand. Earlier versions saved separate HTML copies on the server. Removal of those copies is unconfirmed.',
+  deletion: 'Automatic deletion is unconfirmed. If you saved a report with a share link, BrowserScan cannot guarantee a deletion date. Clearing browser data does not delete server records or revoke report links. There is no self-service deletion.',
+  privacy: 'The saved PDF can contain your IP address, location and browser fingerprint. Keep the file private. If you created a share link, anyone with the report ID can read the full saved report without signing in.'
 };
 
 export function printGuideMarkdown(origin: string) {

@@ -59,6 +59,29 @@ behavior behind it instead.
   Do not promise revocation, ownership recovery or a retention deadline
   without verified controls.
 
+## Scan storage decision (2026-12-28)
+
+`POST /api/scan/collect` keeps its URL, envelope and original behavior: without
+`save` it completes a started scan once, within ten minutes. Two additive modes
+were introduced and the web client now uses only these.
+
+- `save: false` measures and returns a report without touching D1. The report
+  carries `meta.saved: false` and its ID resolves to nothing.
+- `save: 'link'` stores one complete report under a new Worker-generated ID. It
+  requires `expected_ip` to equal the request address, so readings from two
+  networks are never mixed. It cannot replace or complete another report. The
+  Worker computes the stored copy again, and the page then shows that copy.
+
+The client calls the second mode only after a visitor confirms a share link.
+Existing rows, links and `/api/scan/start` are unchanged. No migration.
+Expiry and visitor-controlled deletion of saved reports are still open.
+
+`network.leaks.webrtc` can now be `WARN` (another address on the same network)
+and carries a `reason`. An unfinished check or an address whose network could not
+be checked is `UNKNOWN`. Only `LEAK` costs points.
+`network.risk.checked: false` marks a provider outage. Readers must treat a
+missing field as the older behavior.
+
 ## Behavior history decision (2026-12-28)
 
 Keep the GET history route under `/api/simulation/behavior` on both hosts.

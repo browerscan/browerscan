@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SCORING_RULES } from '@browserscan/types';
 
 export const metadata = {
   alternates: { canonical: '/knowledge' },
@@ -147,17 +148,17 @@ export default function KnowledgeIndexPage() {
           </h2>
           <p className="text-sm leading-relaxed text-zinc-400">
             BrowserScan uses a deduction-based scoring system. You start with 100 points, and
-            we subtract points for anything that looks suspicious or inconsistent. Using a VPN?
-            That is minus 15 points, because VPNs are commonly used for fraud. WebRTC leaking
-            your real IP? That is minus 20 points, because it indicates a privacy failure.
-            Timezone mismatch between your browser and your IP location? Another 10 points gone.
+            we subtract points for anything that looks suspicious or inconsistent. A listed VPN
+            changes the score by {SCORING_RULES.VPN_DETECTED.score}, a WebRTC address on another
+            network by {SCORING_RULES.WEBRTC_LEAK.score} and a time zone that does not fit your IP
+            location by {SCORING_RULES.TZ_MISMATCH.score}. The{' '}
+            <Link href="/knowledge/methodology" className="text-emerald-300 underline">methodology</Link>{' '}
+            lists every rule.
           </p>
           <p className="text-sm leading-relaxed text-zinc-400">
-            This is not arbitrary. We studied how real fraud detection systems work at banks,
-            e-commerce platforms, and advertising networks. Our scoring mirrors the same signals
-            they use. When you see your trust score, you are seeing approximately how trustworthy
-            major platforms think you are. A score of 85 or higher means you look like a normal
-            user. Below 70, you might start hitting challenges and blocks.
+            These are BrowserScan’s own rules. Banks, shops and advertising networks use other
+            signals and do not publish their weights, so a high score here does not predict how
+            a particular site will treat you. Use it to find readings that disagree.
           </p>
         </div>
 

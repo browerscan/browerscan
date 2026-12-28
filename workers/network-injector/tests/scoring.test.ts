@@ -448,8 +448,7 @@ describe('Scoring Engine', () => {
 
       expect(result.total).toBe(50);
       expect(result.grade).toBe('D');
-      expect(result.deductions).toHaveLength(2);
-      expect(result.deductions[1]?.code).toBe('BOT_DETECTED');
+      expect(result.deductions.map(d => d.code)).toEqual(['BOT_DETECTED', 'IP_RISK']);
     });
 
     it('enforces minimum score of 0 with bot detection', () => {

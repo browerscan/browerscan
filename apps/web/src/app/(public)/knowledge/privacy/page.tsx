@@ -5,7 +5,7 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   alternates: { canonical: '/knowledge/privacy' },
   title: 'Scan privacy and report access',
-  description: 'Live scans are saved on the server. Printing uses the report in your current tab. Automatic deletion is unconfirmed.'
+  description: 'A live scan stays in your tab unless you create a share link. Printing uses the report in your current tab. Automatic deletion of saved reports is unconfirmed.'
 };
 
 export default function PrivacyPage() {
@@ -63,10 +63,11 @@ export default function PrivacyPage() {
         </p>
       </section>
       <section className="space-y-3">
-        <h2 className="text-xl font-semibold text-zinc-100">What a live scan saves</h2>
+        <h2 className="text-xl font-semibold text-zinc-100">What a live scan sends and saves</h2>
         <p>
-          Starting a scan creates a record in Cloudflare D1 with the time, country and plain-text
-          IP address. An interrupted scan can leave this record behind. A completed report includes
+          A live scan sends the readings below to BrowserScan, which returns a result to your tab.
+          No report is saved. If you create a share link, the report is stored in Cloudflare D1 under
+          a new ID. Scans made before this change were saved when they ran. A saved report includes
           your IP, approximate location, network, browser and operating system, connection details,
           consistency checks and score.
         </p>
@@ -81,6 +82,7 @@ export default function PrivacyPage() {
         <h2 className="text-xl font-semibold text-zinc-100">Network checks and tools</h2>
         <p>
           IPBot or the fallback service ipinfo.io can receive the address being checked.
+          If WebRTC shows a different public address, that address is looked up too.
           Google and Cloudflare STUN servers receive your IP during WebRTC checks.
           Opening the leak test can also contact ipify to check IPv6.
         </p>

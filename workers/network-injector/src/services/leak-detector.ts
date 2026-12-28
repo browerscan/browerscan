@@ -4,6 +4,8 @@
  */
 
 import type { IpIntelResult } from './ip-intel';
+import { isLocalIpAddress, normalizeIpAddress } from './ip-address';
+import { compareWebRTC, sameNetwork } from './webrtc-compare';
 
 // ============================================
 // Types
@@ -55,36 +57,6 @@ export interface LeakTestResult {
 }
 
 // ============================================
-// IP Classification
-// ============================================
-
-function isPrivateIp(ip: string): boolean {
-  const parts = ip.split('.').map(Number);
-  if (parts.length !== 4) return false;
-
-  // 10.x.x.x
-  if (parts[0] === 10) return true;
-  // 172.16.x.x - 172.31.x.x
-  if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
-  // 192.168.x.x
-  if (parts[0] === 192 && parts[1] === 168) return true;
-  // 127.x.x.x (localhost)
-  if (parts[0] === 127) return true;
-  // 169.254.x.x (link-local)
-  if (parts[0] === 169 && parts[1] === 254) return true;
-
-  return false;
-}
-
-function isIPv6(ip: string): boolean {
-  return ip.includes(':');
-}
-
-function isLinkLocalIPv6(ip: string): boolean {
-  return ip.toLowerCase().startsWith('fe80:');
-}
-
-// ============================================
 // Secure DNS Server Detection
 // ============================================
 
@@ -114,78 +86,22 @@ function isKnownPublicResolver(server: string): boolean {
 // WebRTC Leak Analysis
 // ============================================
 
-export function analyzeWebRTCLeak(
+const RISK = { LEAK: 'high', WARN: 'low', SAFE: 'none', UNKNOWN: 'none' } as const;
+
+export async function analyzeWebRTCLeak(
   publicIp: string,
-  webrtcIps: string[]
-): WebRTCLeakResult {
-  if (!webrtcIps || webrtcIps.length === 0) {
-    return {
-      status: 'UNKNOWN',
-      public_ip: publicIp,
-      leaked_ips: [],
-      local_ips: [],
-      risk_level: 'none',
-      explanation: 'WebRTC detection not available or blocked'
-    };
-  }
-
-  // Separate local and public IPs
-  const localIps: string[] = [];
-  const publicWebrtcIps: string[] = [];
-
-  for (const ip of webrtcIps) {
-    if (isPrivateIp(ip) || isLinkLocalIPv6(ip)) {
-      localIps.push(ip);
-    } else {
-      publicWebrtcIps.push(ip);
-    }
-  }
-
-  // Find leaked IPs (public IPs different from the main IP)
-  const leakedIps = publicWebrtcIps.filter(ip => ip !== publicIp);
-
-  if (leakedIps.length === 0 && publicWebrtcIps.length === 0) {
-    return {
-      status: 'SAFE',
-      public_ip: publicIp,
-      leaked_ips: [],
-      local_ips: localIps,
-      risk_level: 'none',
-      explanation: 'No public IP addresses exposed via WebRTC'
-    };
-  }
-
-  if (leakedIps.length === 0) {
-    return {
-      status: 'SAFE',
-      public_ip: publicIp,
-      leaked_ips: [],
-      local_ips: localIps,
-      risk_level: 'low',
-      explanation: 'WebRTC shows your public IP, but no additional IPs leaked'
-    };
-  }
-
-  // Determine risk level based on number and type of leaks
-  let riskLevel: WebRTCLeakResult['risk_level'] = 'medium';
-  let explanation = `WebRTC is leaking ${leakedIps.length} additional IP address(es)`;
-
-  // High risk if we're leaking a completely different IP (VPN bypass)
-  const firstOctetPublic = publicIp.split('.')[0];
-  const differentNetwork = leakedIps.some(ip => ip.split('.')[0] !== firstOctetPublic);
-
-  if (differentNetwork) {
-    riskLevel = 'high';
-    explanation = 'WebRTC is leaking your real IP address, bypassing VPN protection';
-  }
-
+  webrtcIps: string[],
+  lookup: (ip: string) => Promise<IpIntelResult>,
+  complete?: boolean
+): Promise<WebRTCLeakResult> {
+  const { status, reason, confirmed, local } = await compareWebRTC(publicIp, webrtcIps, lookup, complete);
   return {
-    status: 'LEAK',
+    status,
     public_ip: publicIp,
-    leaked_ips: leakedIps,
-    local_ips: localIps,
-    risk_level: riskLevel,
-    explanation
+    leaked_ips: confirmed,
+    local_ips: local,
+    risk_level: RISK[status],
+    explanation: reason ?? 'WebRTC shows the same address as this connection'
   };
 }
 
@@ -243,12 +159,16 @@ export function analyzeDNSLeak(
 // IPv6 Leak Analysis
 // ============================================
 
+const isPublicIPv6 = (ip: string | null): ip is string =>
+  !!ip && !!normalizeIpAddress(ip)?.includes(':') && !isLocalIpAddress(ip);
+
 export function analyzeIPv6Leak(
   ipv4Address: string,
   ipv6Address: string | null,
-  isVpnActive: boolean
+  /** True only when a VPN is listed for the IPv4 address and IPv6 leaves through another network. */
+  bypassesVpn = false
 ): IPv6LeakResult {
-  if (!ipv6Address) {
+  if (!ipv6Address || !(isPublicIPv6(ipv6Address) || isLocalIpAddress(ipv6Address))) {
     return {
       status: 'UNKNOWN',
       ipv4_address: ipv4Address,
@@ -259,7 +179,7 @@ export function analyzeIPv6Leak(
     };
   }
 
-  if (isLinkLocalIPv6(ipv6Address)) {
+  if (isLocalIpAddress(ipv6Address)) {
     return {
       status: 'SAFE',
       ipv4_address: ipv4Address,
@@ -270,15 +190,14 @@ export function analyzeIPv6Leak(
     };
   }
 
-  // If VPN is active but IPv6 is showing, it might be a leak
-  if (isVpnActive) {
+  if (bypassesVpn) {
     return {
       status: 'LEAK',
       ipv4_address: ipv4Address,
       ipv6_address: ipv6Address,
       ipv6_leaked: true,
       risk_level: 'high',
-      explanation: 'IPv6 address exposed while VPN is active - your real location may be revealed'
+      explanation: 'IPv6 uses another network than the VPN address. Your VPN may not cover IPv6'
     };
   }
 
@@ -288,7 +207,7 @@ export function analyzeIPv6Leak(
     ipv6_address: ipv6Address,
     ipv6_leaked: false,
     risk_level: 'none',
-    explanation: 'IPv6 is reachable, but no VPN context was available to determine whether it bypassed a tunnel'
+    explanation: 'IPv6 is reachable. No VPN context or different network was found, so a bypass is not established'
   };
 }
 
@@ -301,14 +220,17 @@ export async function performLeakTest(
   webrtcIps: string[],
   dnsServers: string[],
   ipv6Address: string | null,
-  ipIntel?: IpIntelResult
+  lookup: (ip: string) => Promise<IpIntelResult>,
+  webrtcComplete?: boolean
 ): Promise<LeakTestResult> {
-  const isVpnActive = ipIntel?.isVpn || ipIntel?.isProxy || false;
+  const ipIntel = await lookup(publicIp);
+  const isVpnActive = ipIntel.isVpn || ipIntel.isProxy;
 
   // Run all leak analyses
-  const webrtc = analyzeWebRTCLeak(publicIp, webrtcIps);
+  const webrtc = await analyzeWebRTCLeak(publicIp, webrtcIps, lookup, webrtcComplete);
   const dns = analyzeDNSLeak(dnsServers);
-  const ipv6 = analyzeIPv6Leak(publicIp, ipv6Address, isVpnActive);
+  const ipv6Intel = isVpnActive && isPublicIPv6(ipv6Address) ? await lookup(ipv6Address) : undefined;
+  const ipv6 = analyzeIPv6Leak(publicIp, ipv6Address, ipv6Intel && sameNetwork(ipIntel, ipv6Intel) === false);
 
   // Determine overall status
   const statuses = [webrtc.status, dns.status, ipv6.status];

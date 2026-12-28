@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import { GRADE_BANDS, SCORING_RULES } from '@browserscan/types';
 
 export const metadata: Metadata = {
   alternates: { canonical: '/knowledge/methodology' },
@@ -8,25 +9,14 @@ export const metadata: Metadata = {
   keywords: ['browser fingerprinting methodology', 'trust score algorithm', 'fingerprint detection', 'bot detection scoring', 'privacy analysis'],
 };
 
-const rules = [
-  { check: 'IP Risk', condition: 'fraud_score > 75 or proxy detected', deduction: 20, category: 'Network', description: 'High-risk IP addresses from known proxy providers, VPN services, or data centers associated with fraudulent activity.' },
-  { check: 'WebRTC Leak', condition: 'candidate IP differs from remote', deduction: 25, category: 'Leak', description: 'WebRTC peer connections expose local or different public IP addresses, bypassing VPN protection.' },
-  { check: 'DNS Leak', condition: 'DNS resolver location mismatch', deduction: 15, category: 'Leak', description: 'DNS queries routed through ISP servers instead of VPN tunnel, exposing geographic location.' },
-  { check: 'Timezone', condition: 'IP timezone mismatches system', deduction: 15, category: 'Consistency', description: 'System timezone configuration does not match expected timezone for IP geolocation.' },
-  { check: 'OS Consistency', condition: 'UA OS ≠ TCP/WebGL OS', deduction: 15, category: 'Consistency', description: 'Operating system reported in User-Agent differs from TCP/IP stack or WebGL renderer signatures.' },
-  { check: 'Language', condition: 'IP country not in Accept-Language', deduction: 5, category: 'Consistency', description: 'Browser language preferences do not include language typical for IP country.' },
-  { check: 'Open Ports', condition: 'Critical ports (22/3389) exposed', deduction: 10, category: 'Network', description: 'SSH, RDP, or other administrative ports reachable from public internet.' },
-  { check: 'Bot Check', condition: 'webdriver/headless markers', deduction: 30, category: 'Automation', description: 'Selenium WebDriver, Puppeteer, or headless browser automation signatures detected.' },
-  { check: 'Canvas Anomaly', condition: 'Spoofed or blocked canvas', deduction: 10, category: 'Fingerprint', description: 'Canvas fingerprint is blocked, randomized, or inconsistent with hardware profile.' },
-  { check: 'WebGL Mismatch', condition: 'GPU vendor inconsistent', deduction: 10, category: 'Fingerprint', description: 'WebGL renderer/vendor strings do not match expected values for reported hardware.' }
-];
+/** Only rules that can fire today. DNS and port rules exist in the table but nothing measures them. */
+const rules = Object.values(SCORING_RULES).filter(rule => rule.measured);
 
 const categoryColors: Record<string, string> = {
   Network: 'bg-emerald-500/10 text-emerald-400',
   Leak: 'bg-rose-500/10 text-rose-400',
   Consistency: 'bg-amber-500/10 text-amber-400',
-  Automation: 'bg-violet-500/10 text-violet-400',
-  Fingerprint: 'bg-sky-500/10 text-sky-400'
+  Automation: 'bg-violet-500/10 text-violet-400'
 };
 
 export default function MethodologyPage() {
@@ -94,12 +84,12 @@ export default function MethodologyPage() {
             </div>
             <div className="text-center">
               <p className="text-4xl font-bold text-sky-400">A+</p>
-              <p className="mt-1 text-xs text-zinc-500">90-100 Points</p>
+              <p className="mt-1 text-xs text-zinc-500">95-100 Points</p>
               <p className="text-xs text-zinc-600">Excellent browser hygiene</p>
             </div>
             <div className="text-center">
               <p className="text-4xl font-bold text-amber-400">C</p>
-              <p className="mt-1 text-xs text-zinc-500">50-69 Points</p>
+              <p className="mt-1 text-xs text-zinc-500">55-69 Points</p>
               <p className="text-xs text-zinc-600">Some issues detected</p>
             </div>
             <div className="text-center">
@@ -153,12 +143,10 @@ export default function MethodologyPage() {
           </div>
 
           <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-5 md:col-span-2">
-            <h3 className="font-semibold text-sky-400">Fingerprint Authenticity</h3>
+            <h3 className="font-semibold text-sky-400">Fingerprint Readings</h3>
             <p className="mt-2 text-sm text-zinc-400">
-              Browser fingerprints should be internally consistent. Canvas rendering, WebGL
-              capabilities, audio context characteristics, and font lists should match what
-              we expect from your reported hardware and operating system. Anti-fingerprinting
-              tools that randomize these values create detectable anomalies.
+              Canvas, WebGL, font and hardware readings appear in your report so you can see what
+              sites can collect. A blocked or unusual value does not lower the score.
             </p>
           </div>
         </div>
@@ -179,25 +167,19 @@ export default function MethodologyPage() {
               <thead className="bg-zinc-900/50">
                 <tr>
                   <th className="px-4 py-3 text-left text-xs font-medium text-zinc-400">Check</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-zinc-400">Category</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-zinc-400">Trigger Condition</th>
                   <th className="px-4 py-3 text-right text-xs font-medium text-zinc-400">Deduction</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-800/50">
                 {rules.map((rule) => (
-                  <tr key={rule.check} className="hover:bg-zinc-900/30">
+                  <tr key={rule.code} className="border-b border-zinc-800/50 last:border-0">
                     <td className="px-4 py-4">
-                      <p className="text-sm font-medium text-zinc-200">{rule.check}</p>
-                      <p className="mt-1 text-xs text-zinc-500">{rule.description}</p>
+                      <p className="font-medium text-zinc-100">{rule.label}</p>
+                      <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs ${categoryColors[rule.category]}`}>{rule.category}</span>
                     </td>
-                    <td className="px-4 py-4">
-                      <span className={`rounded-full px-2 py-0.5 text-xs ${categoryColors[rule.category]}`}>
-                        {rule.category}
-                      </span>
-                    </td>
-                    <td className="px-4 py-4 text-xs text-zinc-500 font-mono">{rule.condition}</td>
-                    <td className="px-4 py-4 text-right text-lg font-bold text-rose-400">-{rule.deduction}</td>
+                    <td className="px-4 py-4 text-sm text-zinc-300">{rule.condition}</td>
+                    <td className="px-4 py-4 text-right text-lg font-bold text-rose-400">{rule.score}</td>
                   </tr>
                 ))}
               </tbody>
@@ -265,68 +247,17 @@ export default function MethodologyPage() {
           Your final score maps to a letter grade. Here is what each grade means:
         </p>
 
-        <div className="mt-6 rounded-2xl border border-zinc-800/80 bg-black/40 p-6 space-y-4">
-          <div className="flex items-center gap-4">
-            <span className="w-10 text-xl font-bold text-emerald-400">A+</span>
-            <div className="flex-1">
-              <div className="h-3 rounded-full bg-zinc-800">
-                <div className="h-full w-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-400" />
-              </div>
+        <dl className="mt-6 divide-y divide-zinc-800 rounded-2xl border border-zinc-800/80 bg-black/40 px-6 py-2">
+          {GRADE_BANDS.map(({ grade, min, verdict }, index) => (
+            <div key={grade} className="flex items-baseline justify-between gap-4 py-2.5">
+              <dt className="w-10 text-lg font-bold text-zinc-100">{grade}</dt>
+              <dd className="flex flex-1 justify-between gap-4 text-sm text-zinc-300">
+                <span>{verdict}</span>
+                <span className="font-mono">{min}–{index === 0 ? 100 : GRADE_BANDS[index - 1].min - 1}</span>
+              </dd>
             </div>
-            <div className="w-48 text-right">
-              <span className="text-sm text-zinc-200">95-100</span>
-              <p className="text-xs text-zinc-500">Perfect or near-perfect browser</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-4">
-            <span className="w-10 text-xl font-bold text-emerald-400">A</span>
-            <div className="flex-1">
-              <div className="h-3 rounded-full bg-zinc-800">
-                <div className="h-full w-[90%] rounded-full bg-emerald-500" />
-              </div>
-            </div>
-            <div className="w-48 text-right">
-              <span className="text-sm text-zinc-200">90-94</span>
-              <p className="text-xs text-zinc-500">Minor issues, very trustworthy</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-4">
-            <span className="w-10 text-xl font-bold text-sky-400">B</span>
-            <div className="flex-1">
-              <div className="h-3 rounded-full bg-zinc-800">
-                <div className="h-full w-[80%] rounded-full bg-sky-500" />
-              </div>
-            </div>
-            <div className="w-48 text-right">
-              <span className="text-sm text-zinc-200">70-89</span>
-              <p className="text-xs text-zinc-500">Some flags, generally acceptable</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-4">
-            <span className="w-10 text-xl font-bold text-amber-400">C</span>
-            <div className="flex-1">
-              <div className="h-3 rounded-full bg-zinc-800">
-                <div className="h-full w-[60%] rounded-full bg-amber-500" />
-              </div>
-            </div>
-            <div className="w-48 text-right">
-              <span className="text-sm text-zinc-200">50-69</span>
-              <p className="text-xs text-zinc-500">Multiple issues detected</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-4">
-            <span className="w-10 text-xl font-bold text-rose-400">F</span>
-            <div className="flex-1">
-              <div className="h-3 rounded-full bg-zinc-800">
-                <div className="h-full w-[35%] rounded-full bg-rose-500" />
-              </div>
-            </div>
-            <div className="w-48 text-right">
-              <span className="text-sm text-zinc-200">&lt;50</span>
-              <p className="text-xs text-zinc-500">Major red flags, likely blocked</p>
-            </div>
-          </div>
-        </div>
+          ))}
+        </dl>
       </section>
 
       {/* What Affects Your Score */}

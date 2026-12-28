@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SCORING_RULES } from '@browserscan/types';
 
 export const metadata = {
   alternates: { canonical: '/report' },
@@ -75,7 +76,7 @@ export default function ReportIndexPage() {
         <h2 className="text-lg font-semibold text-zinc-100">Looking for a saved report?</h2>
         <p>
           Use the original report link if you have permission. BrowserScan cannot recover a report
-          from an IP address. Starting a new scan creates a separate record.
+          from an IP address. A new scan is not saved unless you create a share link.
         </p>
         <p>
           Anyone with the link can read the full report. You cannot revoke it or delete the server
@@ -300,32 +301,14 @@ export default function ReportIndexPage() {
         {/* Trust Score Breakdown */}
         <div className="rounded-lg border border-zinc-800 bg-zinc-900/30 p-6">
           <h3 className="mb-4 text-sm font-semibold text-zinc-100">How Detection Signals Affect Trust Score</h3>
-          <div className="space-y-3">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-zinc-400">VPN or Proxy Detected</span>
-              <span className="font-mono text-rose-400">-15 points</span>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-zinc-400">WebRTC IP Leak</span>
-              <span className="font-mono text-rose-400">-20 points</span>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-zinc-400">Timezone Mismatch</span>
-              <span className="font-mono text-rose-400">-10 points</span>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-zinc-400">Canvas Anomaly</span>
-              <span className="font-mono text-rose-400">-10 points</span>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-zinc-400">Bot-like Behavior</span>
-              <span className="font-mono text-rose-400">-25 points</span>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-zinc-400">Tor Exit Node</span>
-              <span className="font-mono text-rose-400">-30 points</span>
-            </div>
-          </div>
+          <dl className="space-y-3">
+            {Object.values(SCORING_RULES).filter(rule => rule.measured).map(({ code, label, score }) => (
+              <div key={code} className="flex items-center justify-between text-sm">
+                <dt className="text-zinc-300">{label}</dt>
+                <dd className="font-mono text-rose-400">{score} points</dd>
+              </div>
+            ))}
+          </dl>
         </div>
 
         <div className="space-y-4">

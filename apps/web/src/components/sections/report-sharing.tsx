@@ -1,15 +1,20 @@
 'use client';
 
 import { useState } from 'react';
+import type { ScanReport } from '@browserscan/types';
 import { isReportId } from '@/lib/report-link';
+import { useSaveReport } from '@/lib/use-live-report';
 
-export function ReportSharing({ scanId, timestamp }: { scanId: string; timestamp: number }) {
+export function ReportSharing({ report }: { report: ScanReport }) {
+  const { scan_id: scanId, timestamp, saved } = report.meta;
+  const save = useSaveReport();
   const [open, setOpen] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [manualLink, setManualLink] = useState('');
   const valid = isReportId(scanId);
 
   function reset() {
+    save.reset();
     setFeedback('');
     setManualLink('');
     setOpen(false);
@@ -48,11 +53,34 @@ export function ReportSharing({ scanId, timestamp }: { scanId: string; timestamp
         aria-expanded={open}
         onClick={() => open ? reset() : setOpen(true)}
         disabled={!valid}
-        className="flex w-full items-center justify-between rounded-xl border border-white/5 px-4 py-3 text-sm font-medium text-zinc-200 hover:border-sky-500/40 disabled:opacity-50"
+        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-zinc-700 px-4 text-sm font-medium text-zinc-100 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
       >
         Share Link <span aria-hidden="true">{open ? '−' : '+'}</span>
       </button>
-      {open && valid && (
+      {open && valid && saved === false && (
+        <section aria-label="Create a report link" className="space-y-2 text-sm text-zinc-300">
+          <p>
+            This result is only in your tab. A link needs a saved copy on our server with your IP address,
+            location and browser fingerprint. Anyone with the link can read it.
+          </p>
+          <p>You cannot delete it yourself, and automatic deletion is unconfirmed. To keep a private copy, use Export PDF.</p>
+          <div className="flex flex-wrap gap-x-4">
+            <button className="min-h-11 text-sky-300 underline disabled:opacity-60" type="button" disabled={save.isPending} onClick={() => save.mutate()}>
+              {save.isPending ? 'Saving…' : 'Save and create link'}
+            </button>
+            <button className="min-h-11 underline disabled:opacity-60" type="button" disabled={save.isPending} onClick={reset}>Cancel</button>
+          </div>
+          {save.isError && (
+            <p role="alert" className="text-rose-200">
+              {save.error.message}.{' '}
+              {'refused' in save.error && !save.error.refused
+                ? 'We cannot confirm whether a copy was saved. Trying again can create a second one.'
+                : 'Nothing was saved. Scan again to share your current connection.'}
+            </p>
+          )}
+        </section>
+      )}
+      {open && valid && saved !== false && (
         <section aria-label="Review report access" className="space-y-2 text-sm text-zinc-300">
           <p>Saved scan from {new Date(timestamp * 1000).toLocaleString()}.</p>
           <p>Anyone with this link can read your full report, including your IP address, location and fingerprint. You cannot revoke it here.</p>

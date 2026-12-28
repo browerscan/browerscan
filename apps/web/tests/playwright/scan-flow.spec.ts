@@ -13,13 +13,15 @@ test.describe('Public scan flow', () => {
     await expect(page.getByRole('region', { name: 'Trust score visualization' })).toHaveCount(0);
     await page.getByRole('button', { name: 'View labeled demo' }).click();
     await expect(page.getByRole('status', { name: 'Demo report' })).toBeVisible();
-    await expect(page.getByRole('img', { name: /Trust score: 82 out of 100, grade B/ })).toBeVisible();
-    for (const section of ['Protocol Fingerprints', 'Hardware Surface', 'Software Surface', 'Consistency Matrix']) {
-      await expect(page.getByText(section, { exact: true })).toBeVisible();
+    await expect(page.getByRole('img', { name: /Trust score: 50 out of 100, grade D/ })).toBeVisible();
+    await expect(page.getByRole('region', { name: /things? to look at/ })).toBeVisible();
+    for (const region of ['Connection readings', 'Browser and device readings']) {
+      await expect(page.getByRole('region', { name: region })).toBeVisible();
     }
-    for (const label of ['Timezone vs IP', 'Language vs Locale', 'OS Consistency']) {
-      await expect(page.getByText(label, { exact: true })).toBeVisible();
-    }
+    const first = page.getByText('WebRTC shows a different IP address', { exact: true });
+    await expect(first).toBeVisible();
+    await expect(page.getByText('What you can do', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('WEBRTC_LEAK')).toHaveCount(0);
     expect(requests).toEqual([]);
   });
 
@@ -83,7 +85,7 @@ test.describe('Error Handling', () => {
       await expect(page.getByRole('heading', { name: 'Browser fingerprint guide' })).toBeVisible();
       await page.getByRole('button', { name: 'View labeled demo' }).click();
       await expect(page.getByRole('status', { name: 'Demo report' })).toBeVisible();
-      await expect(page.getByText('Hardware Surface', { exact: true })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Browser and device readings' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Start Scan', exact: true })).toBeDisabled();
       await page.getByRole('button', { name: 'Close demo' }).click();
       await expect(start).toBeDisabled();

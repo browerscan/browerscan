@@ -1,7 +1,8 @@
 'use client';
 
-import { motion, useSpring, useTransform } from 'framer-motion';
+import { motion, useReducedMotion, useSpring, useTransform } from 'framer-motion';
 import { useEffect } from 'react';
+import Link from 'next/link';
 import { gradeColors } from '@/lib/utils';
 
 interface HealthRingProps {
@@ -9,21 +10,26 @@ interface HealthRingProps {
   grade: string;
   verdict: string;
   isLoading?: boolean;
+  /** Checks without a usable reading. A high score with gaps is not a low-risk result. */
+  gaps?: number;
 }
 
 const circleLength = 440;
 
-export function HealthRing({ score, grade, verdict, isLoading }: HealthRingProps) {
+export function HealthRing({ score, grade, verdict, isLoading, gaps = 0 }: HealthRingProps) {
+  const still = useReducedMotion();
   const progress = useSpring(0, { stiffness: 90, damping: 20 });
 
   useEffect(() => {
     if (!isLoading) {
-      progress.set(score);
+      if (still) progress.jump(score);
+      else progress.set(score);
     }
-  }, [progress, score, isLoading]);
+  }, [progress, score, isLoading, still]);
 
   const dashOffset = useTransform(progress, (value) => circleLength - (circleLength * value) / 100);
   const tone = gradeColors[grade] ?? 'text-zinc-100';
+  const label = gaps > 0 && score >= 85 ? 'Incomplete result' : verdict;
 
   // Loading animation
   useEffect(() => {
@@ -44,18 +50,18 @@ export function HealthRing({ score, grade, verdict, isLoading }: HealthRingProps
 
   return (
     <div
-      className="relative flex h-full flex-col items-center justify-center gap-4"
+      className="flex items-center gap-5 rounded-2xl border border-zinc-800 bg-[#101013] p-4 sm:p-6 lg:flex-col"
       role="region"
       aria-label="Trust score visualization"
     >
       <div
-        className="relative flex items-center justify-center"
+        className="relative flex shrink-0 items-center justify-center"
         role="img"
-        aria-label={isLoading ? 'Analyzing your browser fingerprint' : `Trust score: ${score} out of 100, grade ${grade}, verdict: ${verdict}`}
+        aria-label={isLoading ? 'Analyzing your browser fingerprint' : `Trust score: ${score} out of 100, grade ${grade}, verdict: ${label}`}
       >
         <svg
           viewBox="0 0 160 160"
-          className="h-56 w-56"
+          className="h-28 w-28 lg:h-48 lg:w-48"
           aria-hidden="true"
         >
           {/* Background circle */}
@@ -108,8 +114,8 @@ export function HealthRing({ score, grade, verdict, isLoading }: HealthRingProps
           ) : (
             <>
               <motion.p
-                className="text-6xl font-semibold text-zinc-50"
-                initial={{ scale: 0.5, opacity: 0 }}
+                className="text-4xl font-semibold leading-none text-zinc-50 lg:text-6xl"
+                initial={still ? false : { scale: 0.5, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ delay: 0.3, type: 'spring' }}
                 aria-label={`Trust score ${score} out of 100`}
@@ -117,35 +123,26 @@ export function HealthRing({ score, grade, verdict, isLoading }: HealthRingProps
                 {score}
               </motion.p>
               <motion.p
-                className={`text-xl font-semibold ${tone}`}
-                initial={{ opacity: 0 }}
+                className={`mt-1 text-base font-semibold lg:text-xl ${tone}`}
+                initial={still ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.5 }}
                 aria-label={`Grade ${grade}`}
               >
                 {grade}
               </motion.p>
-              <p className="text-xs uppercase tracking-[0.5em] text-zinc-500 mt-1" aria-hidden="true">status</p>
-              <motion.p
-                className="text-sm text-zinc-400"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.6 }}
-                aria-label={`Verdict: ${verdict}`}
-              >
-                {verdict}
-              </motion.p>
             </>
           )}
         </div>
       </div>
 
-      {/* Footer text */}
-      <div className="text-center text-xs text-zinc-500">
-        {isLoading
-          ? 'Collecting browser fingerprints...'
-          : 'Powered by BrowserScan Trust Algorithm'
-        }
+      <div className="min-w-0 lg:text-center">
+        <p className="text-lg font-semibold text-zinc-50">{isLoading ? 'Checking this browser' : label}</p>
+        {!isLoading && gaps > 0 && <p className="mt-1 text-sm text-amber-200">{gaps} {gaps === 1 ? 'check' : 'checks'} could not be completed.</p>}
+        <p className="mt-1 text-sm text-zinc-400">
+          Our own rules. Other sites score differently.{' '}
+          <Link href="/knowledge/methodology" className="text-emerald-300 underline underline-offset-4">How it works</Link>
+        </p>
       </div>
     </div>
   );

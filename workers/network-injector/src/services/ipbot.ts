@@ -257,6 +257,7 @@ function parseIpBotResponse(ip: string, data: IpBotResponse): IpBotIntelResult {
     false;
 
   return {
+    ...(data.score || data.classification ? {} : { riskUnknown: true }),
     source: 'ipbot',
     ip: data.ip || ip,
     asn: network.asn || 'UNKNOWN',
@@ -265,7 +266,7 @@ function parseIpBotResponse(ip: string, data: IpBotResponse): IpBotIntelResult {
     countryCode: location.country_code || 'XX',
     region: location.region || 'Unknown',
     city: location.city || 'Unknown',
-    timezone: location.timezone || 'UTC',
+    timezone: location.timezone || '',
     isProxy,
     isVpn,
     isTor,

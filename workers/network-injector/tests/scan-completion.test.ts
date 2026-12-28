@@ -52,6 +52,22 @@ it('counts only the first completion and keeps replay, recovery and printing rea
     expect((await request('collect', { scan_id: expired })).status).toBe(409);
     expect(await count()).toBe(0);
 
+    // A result without storage, and a link that stores one new row under a server-chosen ID.
+    const rows = () => db.prepare('SELECT count(*) AS n FROM scans').first('n');
+    const before = await rows();
+    const local = await (await request('collect', { scan_id, save: false })).json();
+    expect(local.data.meta).toMatchObject({ scan_id, saved: false });
+    expect([await rows(), await count()]).toEqual([before, 0]);
+    expect((await request(scan_id)).status).toBe(404);
+    expect((await request('collect', { scan_id, save: 'link', expected_ip: '192.0.2.99' })).status).toBe(409);
+    expect((await request('collect', { scan_id, save: 'link' })).status).toBe(409);
+    expect(await rows()).toBe(before);
+    const link = await (await request('collect', { scan_id, save: 'link', expected_ip: ip })).json();
+    expect(link.data.meta.scan_id).not.toBe(scan_id);
+    expect(link.data.meta.saved).toBeUndefined();
+    expect((await request(link.data.meta.scan_id)).status).toBe(200);
+    await db.prepare('DELETE FROM scans WHERE id = ?').bind(link.data.meta.scan_id).run();
+
     const responses = await Promise.all([2, 4].map(concurrency => request('collect', {
       scan_id,
       concurrency,
