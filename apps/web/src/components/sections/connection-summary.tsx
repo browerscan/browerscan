@@ -35,7 +35,7 @@ export function ConnectionSummary({ connection, state, report }: {
           <Fact label="Exit country" value={connection?.country} />
           <Fact label="Protocol" value={[connection?.http, connection?.tls].filter(Boolean).join(' · ')} />
         </dl>
-        <p className="text-xs leading-5 text-zinc-400 sm:text-sm">The country can be your VPN’s. Your time zone is only read in this page.</p>
+        <p className="text-xs leading-5 text-zinc-400 sm:text-sm">This can be your VPN’s location.</p>
       </section>
       <section className={section}>
         <div className="flex flex-wrap items-center justify-between gap-x-2">
