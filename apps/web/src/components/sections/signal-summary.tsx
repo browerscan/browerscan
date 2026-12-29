@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { ChatWidget } from '@/components/chat/chat-widget';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowUpRight, ChevronDown, Fingerprint, Radio, Shield } from 'lucide-react';
 import type { SignalRow } from '@/lib/signal-rows';
@@ -78,7 +79,10 @@ export function SignalSummary({ rows, isDemo }: { rows: SignalRow[]; isDemo: boo
     <section aria-labelledby="signals-title" id="signals" className={isDemo ? "scroll-mt-32 space-y-3 lg:scroll-mt-20" : "scroll-mt-20 space-y-3 lg:scroll-mt-5"}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <h2 id="signals-title" className="text-lg font-semibold tracking-tight">Signal summary</h2>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 sm:justify-start">
+            <h2 id="signals-title" className="text-lg font-semibold tracking-tight">Signal summary</h2>
+            <ChatWidget />
+          </div>
           <p className="mt-1 text-xs leading-5 text-slate-400">Coverage shows how many readings are available. Select a segment to inspect it.</p>
         </div>
         <div role="group" aria-label="Filter signals" className="flex flex-wrap gap-1">

@@ -1,43 +1,28 @@
 'use client';
 
-import { motion, useReducedMotion } from 'framer-motion';
 import type { Ref } from 'react';
 import { Fingerprint } from 'lucide-react';
 
 interface ChatButtonProps {
   ref: Ref<HTMLButtonElement>;
   onClick: () => void;
-  shouldPulse: boolean;
+  isOpen: boolean;
 }
 
-export function ChatButton({ ref, onClick, shouldPulse }: ChatButtonProps) {
-  const reduceMotion = useReducedMotion();
-  const pulse = shouldPulse && !reduceMotion;
+export function ChatButton({ ref, onClick, isOpen }: ChatButtonProps) {
   return (
-    <motion.button
+    <button
       ref={ref}
       type="button"
       onClick={onClick}
-      className="fixed bottom-6 right-6 z-50 h-14 w-14 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-glowSafe backdrop-blur-sm transition-all hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-900"
-      initial={{ scale: 0 }}
-      animate={{
-        scale: 1,
-        boxShadow: pulse
-          ? [
-              '0 0 20px -5px rgba(16, 185, 129, 0.4)',
-              '0 0 40px 0px rgba(16, 185, 129, 0.6)',
-              '0 0 20px -5px rgba(16, 185, 129, 0.4)',
-            ]
-          : '0 0 20px -5px rgba(16, 185, 129, 0.4)',
-      }}
-      transition={{
-        scale: { type: 'spring', stiffness: 300, damping: 20 },
-        boxShadow: { duration: 2, repeat: pulse ? Infinity : 0 },
-      }}
-      whileTap={{ scale: 0.95 }}
+      disabled={isOpen}
+      aria-haspopup="dialog"
       aria-label="Open AI chat assistant"
+      className="group inline-flex min-h-11 items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-300 disabled:invisible"
     >
-      <Fingerprint className="mx-auto h-6 w-6 text-white" />
-    </motion.button>
+      <span className="inline-flex items-center gap-1.5 rounded-lg border border-violet-300/20 bg-violet-400/10 px-2.5 py-1.5 text-xs font-medium text-violet-200 group-hover:border-violet-300/40 group-hover:bg-violet-400/20">
+        <Fingerprint size={15} aria-hidden />AI chat
+      </span>
+    </button>
   );
 }

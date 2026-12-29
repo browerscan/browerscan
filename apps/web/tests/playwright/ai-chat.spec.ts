@@ -16,16 +16,18 @@ test.describe('AI Chat Widget', () => {
     await expect(button.locator('svg')).toBeVisible();
   });
 
-  test('chat button starts pulsing after 15 seconds', async ({ page }) => {
-    const button = page.locator('button[aria-label="Open AI chat assistant"]');
-    await expect(button).toBeVisible();
-
-    // Wait for pulse animation (15s + 1s buffer)
-    await page.waitForTimeout(16000);
-
-    // Button should still be visible and pulsing
-    // (We can't easily test the animation itself, but we can verify it's still there)
-    await expect(button).toBeVisible();
+  test('chat stays beside the signal title and clear of readings on a narrow phone', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    const summary = page.getByRole('region', { name: 'Signal summary' });
+    const launcher = summary.getByRole('button', { name: 'Open AI chat assistant' });
+    await launcher.scrollIntoViewIfNeeded();
+    await expect(launcher).toBeInViewport({ ratio: 1 });
+    const title = await summary.getByRole('heading', { name: 'Signal summary' }).boundingBox();
+    const button = await launcher.boundingBox();
+    expect(button!.x).toBeGreaterThanOrEqual(title!.x + title!.width);
+    expect(button!.y).toBeLessThan(title!.y + title!.height);
+    await summary.getByRole('region', { name: 'Network signals' }).evaluate(el => el.scrollIntoView());
+    await expect(launcher).not.toBeInViewport();
   });
 
   test('opens chat window on click', async ({ page }) => {

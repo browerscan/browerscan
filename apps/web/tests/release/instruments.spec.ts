@@ -146,4 +146,15 @@ test('instrument panels keep coverage independent of filters and open a reading 
   await fits(page);
   await summary.evaluate(node => node.scrollIntoView({ block: 'start' }));
   await page.screenshot({ path: info.outputPath('panels-mobile.png'), scale: 'css' });
+  await page.setViewportSize({ width: 320, height: 740 });
+  await fits(page);
+  const chat = summary.getByRole('button', { name: 'Open AI chat assistant' });
+  await chat.click();
+  const dialog = page.getByRole('dialog', { name: 'AI Assistant' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('textbox').press('Escape');
+  await expect(chat).toBeFocused();
+  await summary.getByRole('region', { name: 'Fingerprint signals' }).evaluate(el => el.scrollIntoView({ block: 'center' }));
+  await expect(chat).not.toBeInViewport();
+  await page.screenshot({ path: info.outputPath('fingerprint-320.png'), scale: 'css' });
 });

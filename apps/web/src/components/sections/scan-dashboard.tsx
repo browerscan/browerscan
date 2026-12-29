@@ -20,7 +20,6 @@ import {
   IdentityPanel,
   ScanNotice
 } from '@/components/sections';
-import { ChatWidget } from '@/components/chat/chat-widget';
 import { ConnectionSummary } from './connection-summary';
 import { PublicIp } from './public-ip';
 import { publicAddress } from '@/lib/connection';
@@ -220,7 +219,6 @@ export function ScanDashboard() {
             <ConnectionReadings report={report} />
           </div>
           <DeviceReadings report={report} />
-          <ChatWidget />
         </div>
       )}
       {!report && <QuickChecks />}
