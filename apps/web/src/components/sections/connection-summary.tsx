@@ -59,13 +59,13 @@ export function ConnectionSummary({ connection, report, isDemo }: {
   }
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-[#252e3b] bg-[#101620]" aria-labelledby="profile-title">
-      <div className="flex flex-wrap items-center justify-between gap-x-2 border-b border-[#232c3a] px-4 py-1.5 sm:px-5">
-        <h2 id="profile-title" className="flex items-center gap-2 text-sm font-semibold text-slate-100 sm:text-base">
-          <Globe2 size={17} aria-hidden className="text-sky-300" />Browser profile
+    <section className="overflow-hidden rounded-2xl border border-white/10 bg-[linear-gradient(120deg,#0d111b,#0a0e16)] shadow-[inset_0_1px_0_#ffffff06]" aria-labelledby="profile-title">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 border-b border-white/[.065] px-4 py-2.5 sm:px-5">
+        <h2 id="profile-title" className="flex items-center gap-2 text-sm font-semibold text-slate-100 sm:text-[15px]">
+          <Globe2 size={17} aria-hidden className="text-cyan-300" />Browser profile
         </h2>
         <button type="button" onClick={download} disabled={!report && !settings}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-xs font-medium text-slate-300 hover:text-white focus-visible:ring-2 focus-visible:ring-emerald-300">
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[.03] px-3 text-xs font-medium text-slate-300 hover:text-white focus-visible:ring-2 focus-visible:ring-emerald-300">
           <Download size={14} aria-hidden />Export JSON
         </button>
       </div>
@@ -73,13 +73,13 @@ export function ConnectionSummary({ connection, report, isDemo }: {
         {facts.map(([label, Icon, value]) => (
           <div key={label} className="flex min-w-0 flex-col gap-1 min-[1280px]:grid min-[1280px]:grid-cols-[6.8rem_minmax(0,1fr)] min-[1280px]:items-baseline">
             <dt className="flex items-center gap-2 text-xs text-[#a3b1c5]"><Icon size={14} aria-hidden className="shrink-0 text-[#8292aa]" />{label}</dt>
-            <dd data-private="fact" className={`min-w-0 text-[13px] font-medium leading-5 [overflow-wrap:anywhere] ${value ? 'text-slate-100' : 'text-slate-400'}`}>
+            <dd data-private="fact" className={`min-w-0 text-[13px] font-semibold leading-5 tabular-nums [overflow-wrap:anywhere] ${value ? 'text-slate-100' : 'text-slate-400'}`}>
               {value || (report ? 'Not measured' : 'Unavailable')}
             </dd>
           </div>
         ))}
       </dl>
-      <p className="border-t border-[#232c3a] px-4 py-2.5 text-xs leading-5 text-slate-400 sm:px-5">
+      <p className="border-t border-white/[.065] px-4 py-2.5 text-xs leading-5 text-slate-400 sm:px-5">
         {isDemo ? 'Example profile. These are sample values.' : report ? 'Recorded during this scan. Run again to update the readings.' : 'Browser settings are read locally. Protocol details come from the IP check.'}
         <span role="status" className="ml-2 text-emerald-200">{feedback}</span>
       </p>

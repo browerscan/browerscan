@@ -62,6 +62,21 @@ export default function PrivacyPage() {
           Leave out report IDs and links. We cannot confirm a deletion deadline.
         </p>
       </section>
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold text-zinc-100">Browser, system and HTTP checks</h2>
+        <p>
+          The browser and system tools read JavaScript settings, basic Client Hints, feature support,
+          tracking preferences and time zone details locally. They require no permissions and send
+          none of the results to BrowserScan.
+        </p>
+        <p>
+          <Link href="/tools/headers" className="text-violet-300 underline">HTTP Headers</Link> makes
+          a separate request to this site only when you choose Inspect request headers. It omits
+          cookies and referrer data. The response includes only selected request fields, is marked
+          private and is never written to a scan report.
+        </p>
+        <p>The scan trend shows scores from the last five scans in this tab. It has no community data.</p>
+      </section>
       <section className="space-y-3" id="printing">
         <h2 className="text-xl font-semibold text-zinc-100">Does printing save another server copy?</h2>
         <p>{printGuide.local}</p>

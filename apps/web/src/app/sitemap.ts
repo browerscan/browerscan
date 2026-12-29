@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { printGuideUpdated } from '@/lib/print-guide';
 import { updated } from '@/lib/scan-guide';
+import { systemTools } from '@/lib/system-tools';
 import { SITE_URL } from '@/lib/env.server';
 
 const baseUrl = SITE_URL.replace(/\/$/, '');
@@ -17,6 +18,8 @@ const routes: RouteConfig[] = [
 
   // Main tool pages - high priority (core functionality)
   { path: '/tools', priority: 0.9, changeFrequency: 'weekly' },
+  { path: '/tools/headers', priority: 0.8, changeFrequency: 'monthly' },
+  ...systemTools.map(({ id }) => ({ path: '/tools/system/' + id, priority: 0.7, changeFrequency: 'monthly' as const })),
   { path: '/tools/ip-lookup', priority: 0.9, changeFrequency: 'weekly' },
   { path: '/tools/leak-test', priority: 0.9, changeFrequency: 'weekly' },
   { path: '/tools/port-scan', priority: 0.6, changeFrequency: 'monthly' },

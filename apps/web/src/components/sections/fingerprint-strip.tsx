@@ -88,7 +88,7 @@ export function FingerprintStrip({ report, isDemo, busy, audioHash }: Props) {
   }
 
   return (
-    <section id="fingerprints" aria-labelledby="fingerprint-title" className="scroll-mt-20 overflow-hidden rounded-xl border border-[#252e3b] bg-[#101620]">
+    <section id="fingerprints" aria-labelledby="fingerprint-title" className="scroll-mt-20 overflow-hidden rounded-xl border border-[#1d2230] bg-[#0d111b]">
       <div className="grid md:grid-cols-[11.5rem_minmax(0,1fr)]">
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 py-3 md:block">
           <h2 id="fingerprint-title" className="flex items-center gap-2 text-sm font-semibold text-slate-100">
@@ -98,7 +98,7 @@ export function FingerprintStrip({ report, isDemo, busy, audioHash }: Props) {
             {isDemo ? 'Demo readings only' : report ? 'From this scan' : 'Runs only in this tab'}
           </p>
         </div>
-        <div className="grid min-w-0 grid-cols-2 gap-px border-t border-[#252e3b] bg-[#252e3b] sm:grid-cols-4 md:border-l md:border-t-0">
+        <div className="grid min-w-0 grid-cols-2 gap-px border-t border-[#1d2230] bg-[#1d2230] sm:grid-cols-4 md:border-l md:border-t-0">
           {tests.map(test => {
             const reading = readings[test.id];
             const expanded = selected === test;
@@ -107,7 +107,7 @@ export function FingerprintStrip({ report, isDemo, busy, audioHash }: Props) {
                 aria-expanded={expanded} aria-controls={expanded ? 'fingerprint-reading' : undefined}
                 aria-disabled={!snapshot && (busy || !!running)} onClick={() => select(test)}
                 className={cn(
-                  'flex min-h-12 min-w-0 scroll-mt-20 flex-wrap items-center justify-center gap-x-2 gap-y-1 bg-[#101620] px-2 py-2 text-[13px] font-medium text-slate-200 transition-colors hover:bg-[#1b2434] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#5de4bf] aria-disabled:opacity-60 target:ring-1 target:ring-inset target:ring-violet-300',
+                  'flex min-h-12 min-w-0 scroll-mt-20 flex-wrap items-center justify-center gap-x-2 gap-y-1 bg-[#0d111b] px-2 py-2 text-[13px] font-medium text-slate-200 transition-colors hover:bg-[#1b2434] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#5de4bf] aria-disabled:opacity-60 target:ring-1 target:ring-inset target:ring-violet-300',
                   expanded && 'bg-[#1e2036] text-violet-200'
                 )}>
                 {test.label}
@@ -121,7 +121,7 @@ export function FingerprintStrip({ report, isDemo, busy, audioHash }: Props) {
         </div>
       </div>
       {selected && (
-        <div id="fingerprint-reading" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[#252e3b] px-4 py-2">
+        <div id="fingerprint-reading" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[#1d2230] px-4 py-2">
           <div className="min-w-0 flex-[1_1_16rem] py-1" role="status">
             <p className="text-xs text-slate-400">{selected.title}</p>
             {running === selected.id ? <p className="text-sm text-slate-300">Reading locally…</p>

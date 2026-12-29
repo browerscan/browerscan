@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import { ScanTrend } from './scan-trend';
+import { systemTools } from '@/lib/system-tools';
 import { usePathname } from 'next/navigation';
 import {
-  AudioLines, BookOpen, Bot, Box, Braces, Cable, ChevronDown, Cookie, Cpu, FileDown, Github,
+  CodeXml, Clock3, FileCode2, Fingerprint, Layers3, Monitor, ScanFace, Shield, AudioLines, BookOpen, Bot, Box, Braces, Cable, ChevronDown, Cookie, Cpu, FileDown, Github,
   Globe2, LayoutDashboard, ListChecks, LockKeyhole, Menu, MousePointerClick, Network,
   Palette, Radio, Search, Server, ShieldCheck, Type, X, type LucideIcon
 } from 'lucide-react';
@@ -13,23 +14,34 @@ import { cn } from '@/lib/utils';
 import { ReportNavigationLink } from './report-navigation-link';
 
 type Destination = { label: string; href: string; icon: LucideIcon; keywords: string };
-type Group = { title: string; href?: string; items: Destination[] };
+type Group = { title: string; icon: LucideIcon; color: string; href?: string; items: Destination[] };
+
+const systemIcons = { javascript: CodeXml, 'client-hints': ScanFace, features: Layers3, 'do-not-track': Shield, timezone: Clock3 };
 
 const dashboard: Destination = { label: 'Dashboard', href: '/', icon: LayoutDashboard, keywords: 'home score live scan compare' };
 const groups: Group[] = [
   {
-    title: 'Tools', href: '/tools',
+    title: 'Network & IP', icon: Network, color: 'text-sky-400', href: '/tools',
     items: [
       { label: 'IP Lookup', href: '/tools/ip-lookup', icon: Globe2, keywords: 'address location isp asn reputation' },
       { label: 'WebRTC leak', href: '/tools/leak-test#webrtc', icon: Radio, keywords: 'ice stun vpn webrtc leak test' },
       { label: 'DNS leak test', href: '/tools/leak-test#dns', icon: Server, keywords: 'resolvers vpn dns' },
+      { label: 'HTTP Headers', href: '/tools/headers', icon: FileCode2, keywords: 'request http accept user agent' },
       { label: 'IPv6 connectivity', href: '/tools/leak-test#ipv6', icon: Network, keywords: 'leak test ip address' },
-      { label: 'Network exposure', href: '/tools/port-scan', icon: Cable, keywords: 'hosting proxy tor vpn port risk' },
+      { label: 'Network exposure', href: '/tools/port-scan', icon: Cable, keywords: 'hosting proxy tor vpn port risk' }
+    ]
+  },
+  {
+    title: 'Browser & system', icon: Monitor, color: 'text-violet-400', href: '/tools#system',
+    items: [
+      ...systemTools.map(({ id, title, description }) => ({
+        label: title, href: '/tools/system/' + id, icon: systemIcons[id], keywords: id + ' ' + description
+      })),
       { label: 'Cookie analyzer', href: '/tools/cookie-check', icon: Cookie, keywords: 'storage cookies' }
     ]
   },
   {
-    title: 'Fingerprinting',
+    title: 'Fingerprinting', icon: Fingerprint, color: 'text-amber-400',
     items: [
       { label: 'Canvas', href: '/#canvas', icon: Palette, keywords: 'graphics rendering local test' },
       { label: 'WebGL', href: '/#webgl', icon: Box, keywords: 'gpu graphics rendering local test' },
@@ -38,7 +50,7 @@ const groups: Group[] = [
     ]
   },
   {
-    title: 'Deep Report', href: '/report',
+    title: 'Deep Report', icon: ListChecks, color: 'text-cyan-400', href: '/report',
     items: [
       { label: 'Network signals', href: '/report/network', icon: Network, keywords: 'ip address tls http proxy vpn' },
       { label: 'Hardware & GPU', href: '/report/hardware', icon: Cpu, keywords: 'fingerprint screen cpu' },
@@ -48,7 +60,7 @@ const groups: Group[] = [
     ]
   },
   {
-    title: 'Lab', href: '/simulation',
+    title: 'Lab', icon: Bot, color: 'text-rose-400', href: '/simulation',
     items: [
       { label: 'reCAPTCHA', href: '/simulation/recaptcha', icon: Bot, keywords: 'simulation bot score' },
       { label: 'Turnstile', href: '/simulation/turnstile', icon: ShieldCheck, keywords: 'simulation cloudflare challenge captcha' },
@@ -56,7 +68,7 @@ const groups: Group[] = [
     ]
   },
   {
-    title: 'Docs', href: '/knowledge',
+    title: 'Docs', icon: BookOpen, color: 'text-emerald-400', href: '/knowledge',
     items: [
       { label: 'Methodology', href: '/knowledge/methodology', icon: BookOpen, keywords: 'guide score scoring checks' },
       { label: 'Privacy policy', href: '/knowledge/privacy', icon: LockKeyhole, keywords: 'reports storage retention sharing' }
@@ -88,7 +100,7 @@ export function Header() {
   const desktop = useSyncExternalStore(subscribeToWidth, () => window.matchMedia(desktopQuery).matches, () => true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(pathname.startsWith('/simulation') ? [] : ['Lab']));
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(groups.filter(g => ['Lab', 'Deep Report', 'Docs'].includes(g.title) && !pathname.startsWith(g.href!)).map(g => g.title)));
   const fragment = useSyncExternalStore(subscribeToHash, () => window.location.hash, () => '');
   const trigger = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -134,13 +146,13 @@ export function Header() {
     const samePage = href.startsWith(pathname + '#');
     const node = (
       <>
-        <Icon aria-hidden size={16} strokeWidth={1.75} className={current ? 'text-[#5de4bf]' : 'text-slate-400'} />
+        <Icon aria-hidden size={16} strokeWidth={1.75} className={current ? 'text-[#c5abff]' : 'text-[#7989a1]'} />
         {label === 'Export' && !desktop ? 'Export PDF Report' : label}
       </>
     );
     const className = cn(
-      'flex min-h-11 items-center gap-3 rounded-lg px-3 text-[14px] transition-colors lg:min-h-8 lg:text-[13px]', focus,
-      current ? 'bg-[#5de4bf]/10 font-medium text-[#5de4bf]' : 'text-slate-300 hover:bg-white/5 hover:text-white'
+      'rail-item relative flex min-h-11 items-center gap-3 overflow-hidden rounded-[10px] border border-transparent px-3 text-[14px] tracking-[-0.01em] transition-colors lg:min-h-9', focus,
+      current ? 'rail-current font-medium text-white' : 'text-[#a6b3c8] hover:bg-white/[.045] hover:text-white'
     );
     // Native fragment changes on the same page keep unsaved readings in memory.
     if (samePage) return (
@@ -161,7 +173,7 @@ export function Header() {
 
   return (
     <header
-      className="sticky top-0 z-50 border-b border-[#222936] bg-[#0d111a] text-slate-100 lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-[252px] lg:flex-col lg:border-b-0 lg:border-r"
+      className="sticky top-0 z-50 border-b border-white/[.085] bg-[#090c13] text-slate-100 lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-[252px] lg:flex-col lg:border-b-0 lg:border-r"
       onKeyDown={event => {
         if (event.key !== 'Escape') return;
         if (menuOpen) {
@@ -192,10 +204,10 @@ export function Header() {
       >
         Skip to main content
       </a>
-      <div className="flex h-[60px] shrink-0 items-center justify-between px-3 lg:h-[68px] lg:border-b lg:border-[#222936] lg:px-4">
-        <Link href="/" onClick={closeMenu} aria-label="BrowserScan.org" className={cn('inline-flex min-h-11 items-center gap-2 rounded-lg text-[16px] font-semibold tracking-tight text-white', focus)}>
-          <Image src="/favicon.svg" alt="" width={34} height={34} className="size-[34px]" />
-          <span>BrowserScan<span className="text-[#5de4bf]">.org</span></span>
+      <div className="flex h-[60px] shrink-0 items-center justify-between px-3 lg:h-[68px] lg:border-b lg:border-white/[.085] lg:px-4">
+        <Link href="/" onClick={closeMenu} aria-label="BrowserScan.org" className={cn('inline-flex min-h-11 items-center gap-2 rounded-lg text-[18px] font-bold tracking-[-0.045em] text-white', focus)}>
+          <span className="rail-brand grid size-9 shrink-0 place-items-center rounded-[13px]"><Fingerprint size={24} strokeWidth={1.85} aria-hidden /></span>
+          <span>BrowserScan<span className="text-[#b995ff]">.org</span></span>
         </Link>
         <a aria-label="View source on GitHub" href="https://github.com/browerscan/browerscan" target="_blank" rel="noreferrer" className={cn(control, 'hidden lg:inline-flex')}>
           <Github size={17} aria-hidden />
@@ -213,10 +225,10 @@ export function Header() {
       </div>
       {(desktop || menuOpen) && (
         <div className={cn(
-          'absolute inset-x-0 top-full max-h-[calc(100dvh-61px)] min-h-0 flex-col border-y border-[#222936] bg-[#0d111a] lg:static lg:flex lg:flex-1 lg:border-y-0',
+          'absolute inset-x-0 top-full max-h-[calc(100dvh-61px)] min-h-0 flex-col border-y border-white/[.085] bg-[#090c13] lg:static lg:flex lg:flex-1 lg:border-y-0',
           menuOpen ? 'flex' : 'hidden'
         )}>
-          <div className="mx-3 my-3 flex shrink-0 items-center gap-2 rounded-lg border border-[#2a3343] bg-[#090d15] px-3 text-slate-400 focus-within:border-[#5de4bf]">
+          <div className="mx-3 my-3 flex shrink-0 items-center gap-2 rounded-xl border border-white/10 bg-white/[.035] px-3 text-slate-400 shadow-inner focus-within:border-violet-400">
             <Search size={16} aria-hidden />
             <input
               ref={search} type="search" value={query} onChange={event => {
@@ -241,20 +253,20 @@ export function Header() {
               </button>
             ) : <kbd aria-hidden="true" className="hidden rounded border border-[#344155] px-1.5 font-mono text-xs lg:block">/</kbd>}
           </div>
-          <nav ref={nav} id="test-navigation" aria-label="Browser tests" className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-5 [scrollbar-width:thin]">
+          <nav ref={nav} id="test-navigation" aria-label="Browser tests" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 [scrollbar-width:thin] [scrollbar-color:#2c3342_transparent]">
             {showDashboard && destination(dashboard)}
-            {filtered.map(({ title, href, items }) => {
+            {filtered.map(({ title, href, items, icon: GroupIcon, color }) => {
               const expanded = !!query.trim() || !collapsed.has(title);
-              const groupLabel = cn('flex min-h-11 flex-1 items-center rounded-lg pl-3 text-[11px] font-semibold uppercase tracking-[0.13em] lg:min-h-8', pathname === href ? 'text-[#5de4bf]' : 'text-slate-400');
+              const groupLabel = cn('flex min-h-11 flex-1 items-center gap-2 rounded-lg pl-2.5 text-[11px] font-bold uppercase tracking-[0.135em] lg:min-h-9', pathname === href ? 'text-[#5de4bf]' : 'text-slate-400');
               return (
-                <div key={title} className="mt-1.5">
+                <div key={title} className="mt-2">
                   <div className="flex items-center gap-1">
                     {href ? (
                       <ReportNavigationLink href={href} prefetch={false} onClick={closeMenu} aria-current={pathname === href ? 'page' : undefined}
                         className={cn(groupLabel, focus, 'hover:bg-white/5 hover:text-white')}>
-                        {title}
+                        <GroupIcon size={15} aria-hidden className={color} />{title}
                       </ReportNavigationLink>
-                    ) : <span className={groupLabel}>{title}</span>}
+                    ) : <span className={groupLabel}><GroupIcon size={15} aria-hidden className={color} />{title}</span>}
                     {!query.trim() && (
                       <button type="button" aria-label={`${expanded ? 'Collapse' : 'Expand'} ${title}`} aria-expanded={expanded}
                         className={cn(control, 'lg:size-8')}
@@ -274,6 +286,7 @@ export function Header() {
             })}
             {!showDashboard && !filtered.length && <p role="status" className="px-3 py-4 text-sm text-slate-300">No matches. Try a test name or clear the search.</p>}
           </nav>
+          {!query.trim() && <ScanTrend />}
         </div>
       )}
     </header>

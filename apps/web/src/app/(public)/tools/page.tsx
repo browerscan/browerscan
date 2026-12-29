@@ -1,6 +1,7 @@
 import Link from 'next/link';
+import { systemTools } from '@/lib/system-tools';
 import {
-  ArrowUpRight, ChevronRight, Cookie, Fingerprint, Globe2, MousePointer2,
+  ArrowUpRight, ChevronRight, Clock3, CodeXml, Cookie, FileCode2, Fingerprint, Globe2, Layers3, MousePointer2, ScanFace, Shield,
   Network, Printer, RadioTower, ShieldCheck, SlidersHorizontal, type LucideIcon
 } from 'lucide-react';
 
@@ -11,6 +12,8 @@ type Tool = {
   scope: string;
   icon: LucideIcon;
 };
+
+const systemIcons = { javascript: CodeXml, 'client-hints': ScanFace, features: Layers3, 'do-not-track': Shield, timezone: Clock3 };
 
 const groups: { title: string; tools: Tool[] }[] = [
   {
@@ -25,10 +28,20 @@ const groups: { title: string; tools: Tool[] }[] = [
         desc: 'Compare WebRTC IP evidence, identify DNS resolvers and check IPv6. Opening any result runs all three checks.'
       },
       {
+        href: '/tools/headers', title: 'HTTP Headers', icon: FileCode2, scope: 'This site only',
+        desc: 'Inspect selected headers received by the site on a new request without cookies.'
+      },
+      {
         href: '/tools/port-scan', title: 'Network Exposure Assessment', icon: Network, scope: 'IP lookup',
         desc: 'Check a public IP for hosting, proxy, VPN and Tor labels. This tool does not probe TCP ports.'
       }
     ]
+  },
+  {
+    title: 'Browser & system',
+    tools: systemTools.map(({ id, title, description }) => ({
+      title, desc: description, href: '/tools/system/' + id, icon: systemIcons[id], scope: 'On device'
+    }))
   },
   {
     title: 'Browser & reports',
@@ -84,7 +97,7 @@ export default function ToolsIndexPage() {
 
       <nav aria-label="Security tools" className="space-y-5">
         {groups.map(({ title, tools }) => (
-          <section key={title} className="overflow-hidden rounded-2xl border border-[#252e3b] bg-[#101620]">
+          <section key={title} id={title === 'Browser & system' ? 'system' : undefined} className="scroll-mt-20 overflow-hidden rounded-2xl border border-[#252e3b] bg-[#101620]">
             <h2 className="border-b border-[#252e3b] px-4 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-slate-400 sm:px-5">
               {title}
             </h2>

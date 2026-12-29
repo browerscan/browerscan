@@ -51,3 +51,73 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* The rail, report instrument and reading surfaces share one low-light palette. */
+.bs-shell {
+  background:
+    radial-gradient(80% 520px at 68% -110px, rgba(113, 76, 207, .095), transparent 78%),
+    #060910;
+  color: #eef1f8;
+  -webkit-font-smoothing: antialiased;
+}
+
+.rail-brand {
+  background: linear-gradient(135deg, #b28aff, #8142eb 55%, #5524ad);
+  box-shadow: inset 0 1px 0 #ffffff66, 0 0 25px #985aff30;
+}
+
+.rail-current {
+  background: linear-gradient(105deg, #40236170, #251a3a50 72%, #19162560);
+  border-color: #a06ae54d;
+  box-shadow: inset 0 1px #ffffff05;
+}
+.rail-current::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 3px;
+  height: 56%;
+  border-radius: 0 8px 8px 0;
+  background: #ba93ff;
+  box-shadow: 0 0 13px #a877fa;
+}
+
+.instrument {
+  isolation: isolate;
+  position: relative;
+  background:
+    radial-gradient(ellipse 48% 115% at 7% -18%, #7556dd38, transparent 84%),
+    radial-gradient(ellipse 46% 100% at 99% 17%, #13787328, transparent 90%),
+    linear-gradient(150deg, #101420, #0a0c14 80%);
+  border: 1px solid #ffffff1e;
+  box-shadow: inset 0 1px #ffffff0d, 0 16px 40px -21px #000b;
+}
+.instrument::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(#adb5ff35 .7px, transparent .95px);
+  background-size: 13px 13px;
+  mask-image: linear-gradient(100deg, #0009, transparent 52%, #0005);
+  pointer-events: none;
+}
+.score-dial {
+  border-radius: 50%;
+  filter: drop-shadow(0 10px 14px #0007);
+  box-shadow: 0 0 38px color-mix(in srgb, currentColor 8%, transparent);
+}
+.dial-light {
+  filter: drop-shadow(0 0 5px currentColor);
+}
+.scan-primary {
+  background: linear-gradient(105deg, #69f3cd, #35dfc7);
+  box-shadow: inset 0 1px 0 #ffffff70, 0 5px 20px -6px #18d9b456;
+}
+.scan-primary:enabled:hover { filter: brightness(1.08); }
+.bs-shell:has([data-hidden-address="true"]) .scan-trend { display: none; }
+.bs-shell main :is(button,a,summary,input):focus-visible { outline-offset: 3px; }
+@media (max-height: 625px) { .scan-trend { display: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .rail-item, .scan-primary { transition: background-color .15s, border-color .15s, filter .15s, color .15s; }
+}

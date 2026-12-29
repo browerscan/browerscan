@@ -16,8 +16,8 @@ type Props = {
   guided: boolean;
 };
 
-const primary = 'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#5de4bf] px-2 text-sm font-semibold text-[#06221e] transition-colors hover:bg-emerald-200 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-white';
-const secondary = 'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-[#384859] bg-[#101926] px-2 text-[13px] font-medium text-slate-100 hover:bg-[#1b2c3c] disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-emerald-300';
+const primary = 'scan-primary inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#5de4bf] px-2 text-sm font-semibold text-[#06221e] transition-colors hover:bg-emerald-200 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-white';
+const secondary = 'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[.035] px-2 text-[13px] font-medium text-slate-100 hover:bg-[#1b2c3c] disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-emerald-300';
 
 export function ActionPanel({ report, onRescan, onStop, isScanning, onDemo, guided }: Props) {
   const demo = report?.meta.scan_id === 'demo-scan-id';

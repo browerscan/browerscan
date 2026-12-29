@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import type { ScanReport } from '@browserscan/types';
 import { RecentChecks } from './recent-checks';
-import { Activity, ChevronRight, ShieldCheck } from 'lucide-react';
+import Link from 'next/link';
+import { Activity, ArrowUpRight, ChevronRight, Fingerprint, Radio, Shield, ShieldCheck } from 'lucide-react';
 import { FingerprintStrip } from './fingerprint-strip';
 import { SignalSummary } from './signal-summary';
 import { QuickChecks } from './quick-checks';
@@ -26,6 +27,12 @@ import { publicAddress } from '@/lib/connection';
 import { useConnection } from '@/lib/use-connection';
 import { sampleReport } from '@/lib/sample-report';
 import { useScanSession, useScanTrigger } from '@/lib/use-live-report';
+
+const sections = [
+  { label: 'Browser', detail: 'System & privacy', href: '/tools#system', Icon: Shield, color: 'text-rose-400', icon: 'bg-rose-400/10 ring-rose-400/20' },
+  { label: 'Fingerprint', detail: '4 local checks', href: '#fingerprints', Icon: Fingerprint, color: 'text-amber-400', icon: 'bg-amber-400/10 ring-amber-400/20' },
+  { label: 'Network', detail: 'Headers & requests', href: '/tools/headers', Icon: Radio, color: 'text-cyan-400', icon: 'bg-cyan-400/10 ring-cyan-400/20' }
+] as const;
 
 const modes = [
   ['current', 'Current check'], ['vpn', 'VPN before/after'], ['settings', 'Settings change']
@@ -95,9 +102,9 @@ export function ScanDashboard() {
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-sm text-slate-400">
-          <ShieldCheck size={18} className="text-[#5de4bf]" aria-hidden />
+          <ShieldCheck size={20} className="text-violet-300" aria-hidden />
           <span className="hidden sm:inline">BrowserScan</span><ChevronRight size={14} aria-hidden className="hidden sm:inline" />
-          <span className="font-medium text-slate-100">{isDemo ? 'Sample report' : 'Privacy dashboard'}</span>
+          <span className="text-base font-semibold tracking-tight text-slate-100 sm:text-xl">{isDemo ? 'Sample report' : 'Privacy dashboard'}</span>
         </div>
         {!isDemo && <ScanConsole state={consoleState} stage={scan.scanStage} />}
       </div>
@@ -113,12 +120,12 @@ export function ScanDashboard() {
           <button type="button" className="min-h-11 underline" onClick={() => switchDemo(false)}>Close demo</button>
         </div>
       )}
-      <div id="dashboard" className="scroll-mt-20 lg:scroll-mt-5 overflow-hidden rounded-2xl border border-[#2a3949] bg-[#101a27] shadow-lg">
-        <div className="grid min-w-0 gap-3 bg-[radial-gradient(ellipse_at_top_left,rgba(35,156,135,0.16),transparent_61%),linear-gradient(120deg,#101b28,#101623)] p-4 sm:grid-cols-[minmax(0,1fr)_190px] sm:items-center sm:gap-x-6 sm:p-5 xl:grid-cols-[minmax(0,1fr)_215px] xl:px-7 xl:py-6">
+      <div id="dashboard" data-hidden-address={hidden} className="instrument scroll-mt-20 overflow-hidden rounded-[22px] lg:scroll-mt-5">
+        <div className="grid min-w-0 gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_190px] sm:items-center sm:gap-x-6 sm:p-5 xl:grid-cols-[minmax(0,1fr)_215px] xl:px-7 xl:py-6">
           <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:flex sm:gap-5 xl:gap-8">
             <div className="flex shrink-0 flex-col items-center gap-1">
               <HealthRing score={visible ? report?.score : undefined} scanning={isScanning} gaps={gaps} />
-              <p className="text-center text-xs font-medium text-slate-300">{report && visible ? (gaps && report.score.total >= 85 ? 'Incomplete' : report.score.verdict) : 'Not scored'}</p>
+              <p className="text-center text-xs font-semibold tracking-wide text-slate-300">{report && visible ? (gaps && report.score.total >= 85 ? 'Incomplete' : report.score.verdict) : 'Not scored'}</p>
             </div>
             <PublicIp {...connection} hidden={hidden && !isDemo} toggle={() => setHidden(!hidden)} report={report} isDemo={isDemo} />
           </div>
@@ -132,14 +139,14 @@ export function ScanDashboard() {
           </div>
         </div>
           {!isDemo && !hidden && (
-            <fieldset disabled={isScanning} className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#283647] bg-[#0c1420]/65 px-3 py-2.5 sm:px-5">
+            <fieldset disabled={isScanning} className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/[.075] bg-black/15 px-3 py-2.5 sm:px-5">
               <legend className="sr-only">What are you checking?</legend>
-              <div className="grid w-full max-w-md grid-cols-3 gap-1 rounded-lg bg-black/20 p-1">
+              <div className="grid w-full max-w-md grid-cols-3 gap-1 rounded-xl border border-white/[.05] bg-black/25 p-1">
                 {modes.map(([id, label]) => (
                   <label key={id} className="min-w-0 cursor-pointer">
                     <input type="radio" name="mode" className="peer sr-only" checked={mode === id}
                       onChange={() => { setMode(id); setBaseline(null); }} />
-                    <span className="flex min-h-10 items-center justify-center rounded-md border border-transparent px-1 text-center text-xs text-slate-300 peer-checked:border-[#415363] peer-checked:bg-[#233244] peer-checked:text-slate-50 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-400 peer-disabled:opacity-60">{label}</span>
+                    <span className="flex min-h-10 items-center justify-center rounded-md border border-transparent px-1 text-center text-xs text-slate-300 peer-checked:border-violet-300/25 peer-checked:bg-violet-400/15 peer-checked:text-slate-50 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-400 peer-disabled:opacity-60">{label}</span>
                   </label>
                 ))}
               </div>
@@ -150,7 +157,7 @@ export function ScanDashboard() {
             </fieldset>
           )}
         {report && visible && (
-          <a href="#signals" className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#283647] bg-[#0d1521] px-4 py-3 text-xs hover:bg-[#192635] sm:px-6">
+          <a href="#signals" className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#283647] bg-[#090c14] px-4 py-3 text-xs hover:bg-[#192635] sm:px-6">
             <span className="inline-flex items-center gap-2 text-slate-200"><Activity size={15} aria-hidden />{rows.length} signals</span>
             <span className="text-amber-300">{review} to review</span>
             <span className="text-sky-300">{rows.filter(row => row.status === 'unknown').length} unverified</span>
@@ -158,6 +165,19 @@ export function ScanDashboard() {
           </a>
         )}
       </div>
+      {!report && visible && (
+        <nav aria-label="Explore diagnostics" className="grid grid-cols-3 gap-2 sm:gap-4">
+          {sections.map(({ label, detail, href, Icon, color, icon }) => (
+            <Link key={label} href={href} prefetch={false} className="group flex min-w-0 flex-col items-center gap-2 rounded-[15px] border border-white/10 bg-gradient-to-b from-[#11141d] to-[#0b0e16] p-3 shadow-[inset_0_1px_0_#ffffff08] transition-colors hover:border-violet-300/35 sm:flex-row sm:gap-3 sm:px-4 sm:py-3.5">
+              <span className={`grid size-9 shrink-0 place-items-center rounded-xl ring-1 ring-inset ${icon} ${color}`}><Icon aria-hidden size={18} /></span>
+              <span className="min-w-0 text-xs font-semibold text-slate-100 sm:text-sm">
+                {label}<span className="mt-0.5 hidden text-xs font-normal text-slate-400 sm:block">{detail}</span>
+              </span>
+              <ArrowUpRight size={16} aria-hidden className="ml-auto hidden text-slate-500 group-hover:text-white sm:block" />
+            </Link>
+          ))}
+        </nav>
+      )}
       {cleared && !current && !isDemo && <p role="status" className="text-sm text-zinc-300">Checks cleared from this tab. Saved report links still work.</p>}
       {scan.scanStopped && !isDemo && <p role="status" className="text-sm text-zinc-300">Scan stopped. No report was saved.{current && ' Your previous result is still shown.'}</p>}
       {scan.isError && !isDemo && (
@@ -187,13 +207,13 @@ export function ScanDashboard() {
       )}
       {visible && (
         <>
+          {report && <SignalSummary key={isDemo ? 'demo-signals' : `signals-${run}`} rows={rows} isDemo={isDemo} />}
           <ConnectionSummary key={isDemo ? 'demo-profile' : `profile-${run ?? "local"}`} connection={value} report={report} isDemo={isDemo} />
           <FingerprintStrip key={isDemo ? 'demo' : run ?? 'local'} report={report} isDemo={isDemo} busy={isScanning} audioHash={isDemo ? undefined : session?.reading.audio_hash} />
         </>
       )}
       {report && visible && (
         <div key={isDemo ? 'demo-content' : `result-${run}`} className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
-          <SignalSummary rows={rows} isDemo={isDemo} />
           <FindingsPanel report={report} />
           <div className="grid gap-4 lg:grid-cols-2">
             <IdentityPanel identity={report.identity} />

@@ -129,3 +129,15 @@ the dashboard nor the comparison reads a stored report on page load.
 The optional `network.risk.measured` metadata distinguishes observed flags
 and scores from missing values. Older records remain readable. No changes to
 IDs, public paths, database schema, routes, schedules or retention. No backfill.
+
+## Browser diagnostics — 2026-12-29
+
+The five /tools/system pages use browser APIs on device. /tools/headers is a
+separate explicit check. GET /api/tools/request-headers returns a fixed subset
+of the headers received on that request, with private, no-store caching, no
+storage, and no third-party call. It cannot return authentication, cookie,
+forwarded address or referrer headers. These additive pages neither change
+existing URLs nor require new bindings, schema changes or migrations.
+
+Signal coverage counts available readings in a completed report. It does
+not change the rule score. The sidebar graph uses tab-local scores only.

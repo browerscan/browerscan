@@ -52,7 +52,7 @@ export function PublicIp({ reading, refresh, hidden, toggle, report, isDemo }: P
     <div className="contents sm:block sm:min-w-0 sm:flex-1">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <h1 id="ip-heading" className="text-xs font-semibold tracking-wide text-[#b2c1d2] sm:text-sm">
+          <h1 id="ip-heading" className="text-xs font-semibold tracking-wide text-[#bbc6d7] sm:text-sm">
             {isDemo ? 'Demo IP address' : 'Your public IP address'}
           </h1>
           {ip && <span className="rounded border border-emerald-300/20 bg-emerald-300/5 px-1.5 py-0.5 font-mono text-xs text-[#76ebca]">{ipv6 ? 'IPv6' : 'IPv4'}</span>}
@@ -60,7 +60,7 @@ export function PublicIp({ reading, refresh, hidden, toggle, report, isDemo }: P
         <div aria-live="polite" aria-atomic="true" className="mt-1 flex min-h-9 items-center gap-2 sm:min-h-12">
           {ip ? (
             <span data-private="ip" ref={address} dir="ltr"
-              className={`select-all font-mono font-semibold leading-tight tracking-[-0.045em] text-[#f2f7ff] [overflow-wrap:anywhere] ${ipv6 ? 'text-[17px] sm:text-[22px] xl:text-[26px]' : 'text-[clamp(17px,4.6vw,28px)] sm:text-[clamp(22px,2.2vw,34px)]'}`}>
+              className={`select-all font-mono font-semibold leading-tight tracking-[-0.045em] text-[#f2f7ff] [overflow-wrap:anywhere] ${ipv6 ? 'text-[17px] sm:text-[22px] xl:text-[26px]' : 'text-[clamp(17px,4.6vw,28px)] sm:text-[clamp(22px,2.4vw,38px)]'}`}>
               {ip}
             </span>
           ) : <span className="text-xl font-semibold leading-tight tracking-tight text-slate-200 sm:text-3xl">{state === 'ready' ? 'IP hidden' : messages[state]}</span>}
