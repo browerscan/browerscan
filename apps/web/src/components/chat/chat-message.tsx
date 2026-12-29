@@ -31,7 +31,7 @@ export function ChatMessage({ message }: ChatMessageProps) {
       </div>
 
       <div
-        className={`flex-1 rounded-lg px-4 py-3 text-sm ${
+        className={`min-w-0 flex-1 rounded-lg px-4 py-3 text-sm ${
           isUser
             ? 'bg-sky-500/10 text-zinc-100'
             : 'bg-white/5 text-zinc-200'

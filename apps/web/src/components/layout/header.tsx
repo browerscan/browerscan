@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { ReportNavigationLink } from './report-navigation-link';
 
 const navLinks = [
   { href: '/', label: 'Dashboard' },
@@ -16,6 +17,7 @@ const navLinks = [
 
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
 
   const isActive = (href: string) => {
@@ -24,7 +26,14 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-white/5 bg-black/80 backdrop-blur-xl">
+    <header
+      className="sticky top-0 z-50 border-b border-white/5 bg-black/80 backdrop-blur-xl"
+      onKeyDown={event => {
+        if (event.key !== 'Escape' || !mobileMenuOpen) return;
+        setMobileMenuOpen(false);
+        menuTrigger.current?.focus();
+      }}
+    >
       <a
         href="#main-content"
         className="fixed left-3 top-3 z-[100] inline-flex min-h-11 -translate-y-[160%] items-center rounded-lg bg-emerald-300 px-4 text-sm font-semibold text-zinc-950 shadow-lg focus:translate-y-0 active:translate-y-0 focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-white"
@@ -32,6 +41,7 @@ export function Header() {
           // A repeated fragment navigation can scroll without restoring keyboard focus.
           const main = document.getElementById('main-content');
           if (!main) return;
+          setMobileMenuOpen(false);
           main.focus({ preventScroll: true });
           if (window.location.hash === event.currentTarget.hash) {
             event.preventDefault();
@@ -43,7 +53,7 @@ export function Header() {
       </a>
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
         {/* Logo */}
-        <Link href="/" className="flex items-center gap-2">
+        <Link href="/" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2">
           <Image src="/favicon.svg" alt="" width={32} height={32} className="h-8 w-8" />
           <div className="flex flex-col">
             <span className="font-mono text-sm font-semibold text-zinc-100">BrowserScan.org</span>
@@ -54,9 +64,10 @@ export function Header() {
         {/* Desktop Navigation */}
         <nav className="hidden items-center gap-1 md:flex">
           {navLinks.map((link) => (
-            <Link
+            <ReportNavigationLink
               key={link.href}
               href={link.href}
+              aria-current={isActive(link.href) ? 'page' : undefined}
               className={cn(
                 'rounded-lg px-3 py-2 text-sm transition-colors',
                 isActive(link.href)
@@ -65,21 +76,21 @@ export function Header() {
               )}
             >
               {link.label}
-            </Link>
+            </ReportNavigationLink>
           ))}
         </nav>
 
         {/* Actions */}
         <div className="flex items-center gap-2">
-          <Link
+          <ReportNavigationLink
             href="/tools/pdf-gen"
-            className="hidden sm:flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm font-medium text-emerald-400 transition hover:bg-emerald-500/20"
+            className="hidden min-h-11 items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm font-medium text-emerald-400 transition hover:bg-emerald-500/20 md:flex"
           >
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
             Export
-          </Link>
+          </ReportNavigationLink>
           <a
             href="https://github.com/browerscan/browerscan"
             target="_blank"
@@ -95,9 +106,11 @@ export function Header() {
           {/* Mobile Menu Button */}
           <button
             type="button"
+            ref={menuTrigger}
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={mobileMenuOpen}
+            aria-controls={mobileMenuOpen ? 'mobile-navigation' : undefined}
             className="flex h-11 w-11 items-center justify-center rounded-lg border border-zinc-700 p-2 text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-200 md:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
           >
             {mobileMenuOpen ? (
@@ -116,11 +129,12 @@ export function Header() {
       {/* Mobile Menu */}
       {mobileMenuOpen && (
         <div className="border-t border-zinc-800 bg-black/95 md:hidden">
-          <nav className="mx-auto max-w-7xl px-4 py-4 space-y-1">
+          <nav id="mobile-navigation" className="mx-auto max-h-[calc(100dvh-4.5rem)] max-w-7xl space-y-1 overflow-y-auto px-4 py-4">
             {navLinks.map((link) => (
-              <Link
+              <ReportNavigationLink
                 key={link.href}
                 href={link.href}
+                aria-current={isActive(link.href) ? 'page' : undefined}
                 onClick={() => setMobileMenuOpen(false)}
                 className={cn(
                   'block rounded-lg px-4 py-3 text-sm transition-colors',
@@ -130,15 +144,15 @@ export function Header() {
                 )}
               >
                 {link.label}
-              </Link>
+              </ReportNavigationLink>
             ))}
-            <Link
+            <ReportNavigationLink
               href="/tools/pdf-gen"
               onClick={() => setMobileMenuOpen(false)}
               className="block rounded-lg bg-emerald-500/10 border border-emerald-500/30 px-4 py-3 text-sm font-medium text-emerald-400 text-center mt-4"
             >
               Export PDF Report
-            </Link>
+            </ReportNavigationLink>
           </nav>
         </div>
       )}

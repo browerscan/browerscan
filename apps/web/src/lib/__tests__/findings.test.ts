@@ -55,6 +55,56 @@ describe('otherChecks', () => {
 });
 
 describe('compareReports', () => {
+  it('keeps the original address spelling while comparing canonical endpoints', () => {
+    const before = report(r => {
+      r.identity.ip = '2606:4700:4700:0000:0000:0000:0000:1111';
+      r.network.leaks.webrtc.ip = '::ffff:0808:0808';
+    });
+    const after = report(r => {
+      r.identity.ip = '2606:4700:4700::1111';
+      r.network.leaks.webrtc.ip = '8.8.8.8';
+    });
+    const result = compareReports(before, after);
+    expect(result.changes).toEqual([]);
+    expect(result.rows.find(row => row.label === 'IP address')).toMatchObject({
+      before: before.identity.ip, after: after.identity.ip, result: 'Same'
+    });
+    expect(result.rows.find(row => row.label === 'WebRTC address')?.result).toBe('Same');
+    after.network.leaks.webrtc.ip = '1.1.1.1';
+    expect(compareReports(before, after).changes).toEqual([
+      { label: 'WebRTC address', before: '::ffff:0808:0808', after: '1.1.1.1' }
+    ]);
+  });
+
+  it('distinguishes valid VPN, proxy and Tor labels and puts changes first', () => {
+    const after = report(r => {
+      r.network.risk.is_vpn = false;
+      r.network.risk.is_tor = true;
+    });
+    const { changes, rows } = compareReports(sampleReport, after);
+    expect(changes).toEqual([
+      { label: 'VPN', before: 'Listed', after: 'Not listed' },
+      { label: 'Tor exit', before: 'Not listed', after: 'Listed' }
+    ]);
+    expect(rows.slice(0, 2).map(row => row.label)).toEqual(['VPN', 'Tor exit']);
+    expect(rows.find(row => row.label === 'Proxy')?.result).toBe('Same');
+  });
+
+  it('labels absent, private and unmeasured data as not comparable', () => {
+    const incomplete = report(r => {
+      r.network.risk.checked = false;
+      r.identity.ip = '::ffff:10.0.0.1';
+      r.network.leaks.webrtc = { status: 'SAFE', ip: '', region: '' };
+      r.fingerprint.software.languages = ['unknown', ' '];
+    });
+    const { rows, unavailable, same } = compareReports(incomplete, incomplete);
+    expect(unavailable).toBe(7);
+    expect(same + unavailable).toBe(rows.length);
+    for (const label of ['IP address', 'WebRTC address', 'WebRTC result', 'Languages', 'VPN', 'Proxy', 'Tor exit']) {
+      expect(rows.find(row => row.label === label)?.result).toBe('Not comparable');
+    }
+  });
+
   it('does not call a provider outage an improvement', () => {
     const before = report(r => { r.score.deductions = [{ code: 'VPN_DETECTED', score: -10, desc: '' }]; });
     const after = report(r => { r.score.deductions = []; r.network.risk = { is_proxy: false, is_vpn: false, is_tor: false, fraud_score: 0, checked: false }; });
@@ -74,6 +124,7 @@ describe('compareReports', () => {
       { label: 'WebRTC address', before: before.network.leaks.webrtc.ip, after: 'Not measured' },
       { label: 'WebRTC result', before: 'Different IP', after: 'Not measured' }
     ]);
+    expect(result.rows.slice(0, 2).map(row => row.result)).toEqual(['Not comparable', 'Not comparable']);
     // The second scan could not repeat the check, so the finding is not reported as gone.
     expect([result.points, result.solved, result.unverified, result.added]).toEqual([25, [], ['WEBRTC_LEAK'], []]);
     after.network.leaks.webrtc = { status: 'SAFE', ip: after.identity.ip, region: '' };
@@ -106,4 +157,24 @@ it('prints missing evidence as not measured, also for older reports', () => {
   expect(html).toContain('2 checks not completed');
   expect(html.match(/>NOT MEASURED</g)).toHaveLength(6);
   expect(createPrintDocument(report(r => { r.network.leaks.webrtc = { status: 'SAFE', ip: r.identity.ip, region: '' }; })).html).toContain('>MATCH<');
+});
+
+it('does not turn a score-only reply into a resolved VPN finding', () => {
+  const before = report(r => {
+    r.network.risk.is_vpn = true;
+    r.score.deductions = [{ code: 'VPN_DETECTED', score: -10, desc: 'VPN' }];
+  });
+  const after = report(r => {
+    r.score.deductions = [];
+    r.network.risk = {
+      is_proxy: false, is_vpn: false, is_tor: false, fraud_score: 12,
+      measured: { is_proxy: false, is_vpn: false, is_tor: false, fraud_score: true }
+    };
+  });
+  const diff = compareReports(before, after);
+  expect(diff.unverified).toContain('VPN_DETECTED');
+  expect(diff.solved).toEqual([]);
+  expect(diff.rows.find(row => row.label === 'VPN')?.result).toBe('Not comparable');
+  expect(otherChecks(after).missing.map(n => n.key)).toContain('reputation');
+  expect(createPrintDocument(after).html).toContain('12/100');
 });

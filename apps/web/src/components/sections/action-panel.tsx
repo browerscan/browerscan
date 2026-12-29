@@ -11,9 +11,10 @@ interface ActionPanelProps {
   report: ScanReport;
   onRescan?: () => void;
   isScanning?: boolean;
+  onStop?: () => void;
 }
 
-export function ActionPanel({ report, onRescan, isScanning }: ActionPanelProps) {
+export function ActionPanel({ report, onRescan, isScanning, onStop }: ActionPanelProps) {
   const { scan_id: scanId } = report.meta;
   const isDemo = !scanId || scanId === 'demo-scan-id';
   const handleRescan = () => {
@@ -37,12 +38,12 @@ export function ActionPanel({ report, onRescan, isScanning }: ActionPanelProps) 
       <div className="space-y-2">
         <button
           type="button"
-          onClick={handleRescan}
-          disabled={!onRescan || isScanning}
+          onClick={isScanning ? onStop : handleRescan}
+          disabled={isScanning ? !onStop : !onRescan}
           className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 text-sm font-semibold text-zinc-950 hover:bg-emerald-300 disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-200"
         >
           <RefreshCw size={16} aria-hidden className={isScanning ? 'motion-safe:animate-spin' : ''} />
-          {isScanning ? 'Scanning…' : actionLabel}
+          {isScanning ? 'Stop scan' : actionLabel}
         </button>
         {isScanning ? (
           <p role="status" className="text-sm text-amber-200">The previous result is still visible. Wait for the new scan before sharing or printing.</p>

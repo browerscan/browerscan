@@ -1,4 +1,4 @@
-import type { ScanReport } from '@browserscan/types';
+import { hasRiskReading, type ScanReport } from '@browserscan/types';
 
 /**
  * Escape HTML special characters to prevent XSS injection
@@ -65,10 +65,11 @@ function renderHtml(report: ScanReport, nonce: string, policy: string): string {
     timeZoneName: 'short',
   });
   const { webrtc } = report.network.leaks;
-  const riskChecked = report.network.risk.checked !== false;
+  const risk = report.network.risk;
+  const riskChecked = hasRiskReading(risk, 'fraud_score');
   // DNS is never measured, so it is stated in its own section and not counted here.
   const gaps = [
-    !riskChecked,
+    !riskChecked || !hasRiskReading(risk, 'is_proxy') || !hasRiskReading(risk, 'is_vpn') || !hasRiskReading(risk, 'is_tor'),
     webrtc.status !== 'LEAK' && !(webrtc.status === 'SAFE' && webrtc.ip) && webrtc.status !== 'WARN',
     ...Object.values(report.consistency).map(check => !['PASS', 'WARN', 'FAIL'].includes(check.status))
   ].filter(Boolean).length;
@@ -455,19 +456,19 @@ function renderHtml(report: ScanReport, nonce: string, policy: string): string {
         <div class="data-item">
           <div class="data-label">Proxy Detected</div>
           <div class="data-value">
-            ${flagBadge(report.network.risk.is_proxy, 'fail', riskChecked)}
+            ${flagBadge(risk.is_proxy, 'fail', hasRiskReading(risk, 'is_proxy'))}
           </div>
         </div>
         <div class="data-item">
           <div class="data-label">VPN Detected</div>
           <div class="data-value">
-            ${flagBadge(report.network.risk.is_vpn, 'warn', riskChecked)}
+            ${flagBadge(risk.is_vpn, 'warn', hasRiskReading(risk, 'is_vpn'))}
           </div>
         </div>
         <div class="data-item">
           <div class="data-label">Tor Exit Node</div>
           <div class="data-value">
-            ${flagBadge(report.network.risk.is_tor, 'fail', riskChecked)}
+            ${flagBadge(risk.is_tor, 'fail', hasRiskReading(risk, 'is_tor'))}
           </div>
         </div>
         <div class="data-item">

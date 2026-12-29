@@ -54,7 +54,7 @@ beforeAll(() => {
       }
       return new Response(
         JSON.stringify({
-          ip: '1.1.1.1',
+          ip: new URL(url).pathname.slice(1),
           city: 'Sydney',
           region: 'New South Wales',
           country: 'AU',
@@ -185,7 +185,7 @@ describe('Worker: IP Lookup Tool', () => {
     expect(typeof payload.data.fraud_score).toBe('number');
   });
 
-  it('handles empty body and uses fallback IP', async () => {
+  it('does not substitute another IP when no address is available', async () => {
     const env = createEnv();
     const response = await app.request('/api/tools/ip-lookup', {
       method: 'POST',
@@ -193,10 +193,18 @@ describe('Worker: IP Lookup Tool', () => {
       headers: { 'Content-Type': 'application/json' }
     }, env);
 
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ status: 'error' });
+  });
+
+  it('uses the observed connection IP when the input is empty', async () => {
+    const response = await app.request('/api/tools/ip-lookup', {
+      method: 'POST',
+      body: '{}',
+      headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': '203.0.113.1' }
+    }, createEnv());
     expect(response.status).toBe(200);
-    const payload = await response.json() as { status: string; data: { ip: string } };
-    expect(payload.status).toBe('ok');
-    expect(payload.data.ip).toBeTruthy();
+    expect(await response.json()).toMatchObject({ status: 'ok', data: { ip: '203.0.113.1' } });
   });
 
   it('returns all expected fields in IP lookup response', async () => {

@@ -2,13 +2,27 @@
 
 import { motion } from 'framer-motion';
 import Link from 'next/link';
+import { Suspense } from 'react';
+import type { ScanReport } from '@browserscan/types';
 import { PrintReportButton } from '@/components/sections/print-report-button';
+import { ReportLinkView } from '@/components/sections/report-link-view';
 import { printGuide, printGuideUpdated } from '@/lib/print-guide';
 import { useLiveReport } from '@/lib/use-live-report';
 
 export default function PdfGenPage() {
-  const { data: report } = useLiveReport();
+  return (
+    <Suspense fallback={<PrintGuide />}>
+      <ReportLinkView><CurrentTabPrintGuide /></ReportLinkView>
+    </Suspense>
+  );
+}
 
+function CurrentTabPrintGuide() {
+  const { data: report } = useLiveReport();
+  return <PrintGuide report={report} />;
+}
+
+function PrintGuide({ report }: { report?: ScanReport }) {
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-4 py-10">
       {/* Header */}

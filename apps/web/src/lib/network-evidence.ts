@@ -12,6 +12,7 @@ export function riskItems(report: ScanReport) {
   const { leaks, risk } = report.network;
   const rtc = webRtcStatus(leaks);
   const flags = [risk.is_proxy && 'Proxy', risk.is_vpn && 'VPN', risk.is_tor && 'Tor'].filter(Boolean);
+  const incomplete = risk.measured && !(risk.measured.is_proxy && risk.measured.is_vpn && risk.measured.is_tor);
   const timezone = report.consistency.timezone_check;
   const automation = report.score.deductions.some(d => d.code === 'BOT_DETECTED');
   return [
@@ -22,8 +23,8 @@ export function riskItems(report: ScanReport) {
       tone: rtc === 'Different IP' ? 'risk' : rtc === 'Match' ? 'safe' : 'info'
     },
     {
-      label: 'Network flags', status: risk.checked === false ? 'Not measured' : flags.join(', ') || 'None reported',
-      description: 'Proxy, VPN and Tor indicators reported at scan time.',
+      label: 'Network flags', status: risk.checked === false ? 'Not measured' : flags.join(', ') || (incomplete ? 'Incomplete' : 'None reported'),
+      description: incomplete ? 'Some network labels were unavailable.' : 'Proxy, VPN and Tor indicators reported at scan time.',
       tone: flags.length ? 'warn' : 'info'
     },
     {

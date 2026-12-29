@@ -5,7 +5,8 @@
  * Falls back to IPInfo (ip-intel.ts) when unconfigured or unavailable.
  */
 
-import { lookupIpInfo, type IpIntelResult } from './ip-intel';
+import { createFallbackResult, lookupIpInfo, matchesCachedIntel, type IpIntelResult } from './ip-intel';
+import { isLocalIpAddress, normalizeIpAddress, sameIpAddress } from './ip-address';
 
 export interface IpBotEnv {
   IPBOT_API_ORIGIN?: string;
@@ -91,7 +92,7 @@ export async function lookupIP(
     if (cache) {
       try {
         const cached = await cache.get<IpBotIntelResult>(cacheKey, 'json');
-        if (cached) {
+        if (cached && matchesCachedIntel(ip, cached)) {
           return cached;
         }
       } catch {
@@ -114,7 +115,9 @@ export async function lookupIP(
     }
 
     const data: IpBotResponse = await response.json();
-    const parsed = parseIpBotResponse(ip, data);
+    if (!data || typeof data.ip !== 'string' || !sameIpAddress(ip, data.ip)) return null;
+    const parsed = parseIpBotResponse(data);
+    if (!parsed) return null;
 
     if (cache) {
       const ttl = isHighRisk(data) ? CACHE_TTL_HIGH_RISK : CACHE_TTL_DEFAULT;
@@ -126,8 +129,8 @@ export async function lookupIP(
     }
 
     return parsed;
-  } catch (error) {
-    console.error('IPBot lookup failed:', error);
+  } catch {
+    console.error('IPBot lookup failed');
     return null;
   }
 }
@@ -140,6 +143,8 @@ export async function getIpIntel(
   env: IpBotEnv & { IPINFO_TOKEN: string },
   cache?: KVNamespace
 ): Promise<IpIntelResult> {
+  const address = normalizeIpAddress(ip);
+  if (!address || isLocalIpAddress(address)) return createFallbackResult(ip);
   const ipbot = await lookupIP(ip, env, cache);
   if (ipbot) {
     return ipbot;
@@ -240,26 +245,37 @@ function isHighRisk(data: IpBotResponse): boolean {
 /**
  * Normalize the IPBot v1 response into the shared IpIntelResult shape.
  */
-function parseIpBotResponse(ip: string, data: IpBotResponse): IpBotIntelResult {
+function parseIpBotResponse(data: IpBotResponse): IpBotIntelResult | null {
   const location = data.location || {};
   const network = data.network || {};
   const score = data.score;
   const c = data.classification || {};
 
-  const isProxy = c.is_proxy || false;
-  const isVpn = c.is_vpn ?? c.proxy_type === 'vpn';
-  const isTor = c.is_tor ?? c.proxy_type === 'tor';
-  const isHosting =
-    c.is_datacenter ||
-    c.is_cloud ||
-    network.category === 'datacenter' ||
-    network.category === 'cloud' ||
-    false;
+  const fields = [location.country, location.country_code, location.region, location.city,
+    location.timezone, network.asn, network.org, network.operator, network.category];
+  if (fields.some(value => value != null && typeof value !== 'string')) return null;
+  const proxyType = typeof c.proxy_type === 'string' ? c.proxy_type.trim().toLowerCase() : '';
+  const isProxy = c.is_proxy === true;
+  const isVpn = typeof c.is_vpn === 'boolean' ? c.is_vpn : proxyType === 'vpn';
+  const isTor = typeof c.is_tor === 'boolean' ? c.is_tor : proxyType === 'tor';
+  const isHosting = c.is_datacenter === true || c.is_cloud === true ||
+    network.category === 'datacenter' || network.category === 'cloud';
+  const risk = score?.risk_score;
+  const hasScore = typeof risk === 'number' && Number.isFinite(risk) && risk >= 0 && risk <= 100;
+  const hasRiskEvidence = hasScore || isHosting || isVpn || isTor ||
+    [c.is_proxy, c.is_vpn, c.is_tor, c.is_datacenter, c.is_cloud].some(value => typeof value === 'boolean');
+  if (!hasRiskEvidence && !fields.some(value => value?.trim())) return null;
 
   return {
-    ...(data.score || data.classification ? {} : { riskUnknown: true }),
+    ...(hasRiskEvidence ? {} : { riskUnknown: true }),
+    measured: {
+      is_proxy: typeof c.is_proxy === 'boolean',
+      is_vpn: typeof c.is_vpn === 'boolean' || isVpn,
+      is_tor: typeof c.is_tor === 'boolean' || isTor,
+      fraud_score: hasScore
+    },
     source: 'ipbot',
-    ip: data.ip || ip,
+    ip: data.ip,
     asn: network.asn || 'UNKNOWN',
     org: network.org || network.operator || 'Unknown',
     country: location.country || 'Unknown',
@@ -271,7 +287,7 @@ function parseIpBotResponse(ip: string, data: IpBotResponse): IpBotIntelResult {
     isVpn,
     isTor,
     isHosting,
-    fraudScore: Math.min(99, score?.risk_score ?? 0),
+    fraudScore: hasScore ? Math.min(99, risk) : 0,
     lat: location.latitude,
     lon: location.longitude,
     riskBand: score?.band,

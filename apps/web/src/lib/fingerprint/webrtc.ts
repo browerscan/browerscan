@@ -32,19 +32,26 @@ export function candidateAddress({ address, candidate }: { address?: string | nu
 export type WebRTCReading = { ips: string[]; complete: boolean };
 
 /** Collect candidate addresses. `complete` is false when gathering stopped early or is unavailable. */
-export function gatherWebRTC(timeoutMs = 4000): Promise<WebRTCReading> {
+export function gatherWebRTC(timeoutMs = 4000, signal?: AbortSignal): Promise<WebRTCReading> {
   return new Promise((resolve) => {
     const ips = new Set<string>();
     let pc: RTCPeerConnection | undefined;
+    let done = false;
+    const cancel = () => finish(false);
     const finish = (complete: boolean) => {
+      if (done) return;
+      done = true;
       clearTimeout(timeout);
+      signal?.removeEventListener('abort', cancel);
       if (pc) {
         pc.onicecandidate = pc.onicegatheringstatechange = null;
-        pc.close();
+        try { pc.close(); } catch { /* The peer may already be closed. */ }
       }
       resolve({ ips: [...ips], complete });
     };
-    const timeout = setTimeout(() => finish(false), timeoutMs);
+    const timeout = setTimeout(cancel, timeoutMs);
+    if (signal?.aborted) return cancel();
+    signal?.addEventListener('abort', cancel, { once: true });
 
     try {
       const PeerConnection = getRTCPeerConnection();
@@ -60,7 +67,9 @@ export function gatherWebRTC(timeoutMs = 4000): Promise<WebRTCReading> {
       pc.onicegatheringstatechange = () => {
         if (pc?.iceGatheringState === 'complete') finish(true);
       };
-      pc.createOffer().then(offer => pc?.setLocalDescription(offer)).catch(() => finish(false));
+      void pc.createOffer().then(offer => {
+        if (!done) return pc?.setLocalDescription(offer);
+      }).catch(cancel);
     } catch {
       finish(false);
     }

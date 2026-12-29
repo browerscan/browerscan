@@ -1,7 +1,10 @@
 /**
  * IP Intelligence Service
- * Multi-source IP lookup with IPInfo as primary, with fallback logic
+ * IPInfo fallback and Cloudflare request metadata
  */
+
+import type { NetworkRisk } from '@browserscan/types';
+import { sameIpAddress } from './ip-address';
 
 export interface IpIntelResult {
   ip: string;
@@ -19,6 +22,7 @@ export interface IpIntelResult {
   fraudScore: number;
   /** True when no provider returned proxy, VPN or risk data. False flags and a zero score are then placeholders. */
   riskUnknown?: boolean;
+  measured?: NetworkRisk['measured'];
   lat?: number;
   lon?: number;
 }
@@ -68,6 +72,13 @@ const TOR_EXIT_ASNS = [
   'AS197540', // netcup
 ];
 
+/** Validate old cache entries before using them as evidence for this address. */
+export function matchesCachedIntel(ip: string, cached: IpIntelResult): boolean {
+  return typeof cached.ip === 'string' && sameIpAddress(ip, cached.ip) &&
+    [cached.isProxy, cached.isVpn, cached.isTor].every(value => typeof value === 'boolean') &&
+    Number.isFinite(cached.fraudScore) && cached.fraudScore >= 0 && cached.fraudScore <= 100;
+}
+
 /**
  * Lookup IP using IPInfo API
  */
@@ -80,7 +91,7 @@ export async function lookupIpInfo(
     const cacheKey = `ipinfo:${ip}`;
     if (cache) {
       const cached = await cache.get<IpIntelResult>(cacheKey, 'json');
-      if (cached) {
+      if (cached && matchesCachedIntel(ip, cached)) {
         return cached;
       }
     }
@@ -95,6 +106,11 @@ export async function lookupIpInfo(
     }
 
     const data: IpInfoResponse = await response.json();
+    if (!data || typeof data.ip !== 'string' || !sameIpAddress(ip, data.ip) ||
+        [data.org, data.country, data.city, data.region, data.timezone, data.loc]
+          .some(value => value != null && typeof value !== 'string')) {
+      return createFallbackResult(ip);
+    }
     const parsed = parseIpInfoResponse(data);
 
     // Persist in KV cache for faster subsequent lookups
@@ -105,8 +121,8 @@ export async function lookupIpInfo(
     }
 
     return parsed;
-  } catch (error) {
-    console.error('IPInfo lookup failed:', error);
+  } catch {
+    console.error('IPInfo lookup failed');
     return createFallbackResult(ip);
   }
 }
@@ -114,9 +130,9 @@ export async function lookupIpInfo(
 /**
  * Parse IPInfo response into standard format
  */
-function parseIpInfoResponse(data: IpInfoResponse): IpIntelResult {
-  const [lat, lon] = (data.loc || '0,0').split(',').map(Number);
-  const asnMatch = data.org?.match(/^(AS\d+)/);
+export function parseIpInfoResponse(data: IpInfoResponse): IpIntelResult {
+  const coordinates = data.loc?.split(',').map(part => part.trim() ? Number(part) : NaN);
+  const asnMatch = data.org?.trim().match(/^(AS\d+)(?=\s|$)/);
   const asn = asnMatch ? asnMatch[1] : 'UNKNOWN';
 
   // Calculate fraud score based on various signals
@@ -124,10 +140,12 @@ function parseIpInfoResponse(data: IpInfoResponse): IpIntelResult {
 
   // Privacy API data (if available)
   const privacy = data.privacy;
-  const isProxy = privacy?.proxy || false;
-  const isVpn = privacy?.vpn || false;
-  const isTor = privacy?.tor || false;
-  const isHosting = privacy?.hosting || isDatacenterAsn(asn);
+  const isProxy = privacy?.proxy === true;
+  const isVpn = privacy?.vpn === true;
+  const isTor = privacy?.tor === true;
+  const isHosting = privacy?.hosting === true || DATACENTER_ASNS.includes(asn);
+  const completeFlags = [privacy?.proxy, privacy?.vpn, privacy?.tor, privacy?.hosting]
+    .every(value => typeof value === 'boolean');
 
   // Fraud score calculation
   if (isTor) fraudScore += 90;
@@ -136,16 +154,22 @@ function parseIpInfoResponse(data: IpInfoResponse): IpIntelResult {
   else if (isHosting) fraudScore += 50;
 
   // Bogon IPs are suspicious
-  if (data.bogon) fraudScore = 99;
+  if (data.bogon === true) fraudScore = 99;
 
   // Known Tor exit ASNs
-  if (TOR_EXIT_ASNS.some(a => asn.startsWith(a))) {
+  if (TOR_EXIT_ASNS.includes(asn)) {
     fraudScore = Math.max(fraudScore, 85);
   }
 
   return {
     // Plans without the privacy block return no flags. A positive score still comes from observed data.
-    ...(privacy || fraudScore > 0 ? {} : { riskUnknown: true }),
+    ...(completeFlags || fraudScore > 0 ? {} : { riskUnknown: true }),
+    measured: {
+      is_proxy: typeof privacy?.proxy === 'boolean',
+      is_vpn: typeof privacy?.vpn === 'boolean',
+      is_tor: typeof privacy?.tor === 'boolean',
+      fraud_score: completeFlags || fraudScore > 0
+    },
     ip: data.ip,
     asn,
     org: data.org || 'Unknown',
@@ -159,22 +183,15 @@ function parseIpInfoResponse(data: IpInfoResponse): IpIntelResult {
     isTor,
     isHosting,
     fraudScore: Math.min(99, fraudScore),
-    lat,
-    lon
+    ...(coordinates?.length === 2 && Math.abs(coordinates[0]) <= 90 && Math.abs(coordinates[1]) <= 180
+      ? { lat: coordinates[0], lon: coordinates[1] } : {})
   };
-}
-
-/**
- * Check if ASN belongs to a datacenter
- */
-function isDatacenterAsn(asn: string): boolean {
-  return DATACENTER_ASNS.some(dc => asn.startsWith(dc));
 }
 
 /**
  * Create fallback result when API fails
  */
-function createFallbackResult(ip: string): IpIntelResult {
+export function createFallbackResult(ip: string): IpIntelResult {
   return {
     riskUnknown: true,
     ip,

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ReportNavigationLink } from './report-navigation-link';
 
 const footerLinks = {
   tools: [
@@ -65,9 +66,9 @@ export function Footer() {
             <ul className="mt-4 space-y-2">
               {footerLinks.tools.map((link) => (
                 <li key={link.href}>
-                  <Link href={link.href} className="inline-flex min-h-8 items-center text-sm text-zinc-400 transition hover:text-zinc-200">
+                  <ReportNavigationLink href={link.href} className="inline-flex min-h-8 items-center text-sm text-zinc-400 transition hover:text-zinc-200">
                     {link.label}
-                  </Link>
+                  </ReportNavigationLink>
                 </li>
               ))}
             </ul>
@@ -93,9 +94,9 @@ export function Footer() {
             <ul className="mt-4 space-y-2">
               {footerLinks.report.map((link) => (
                 <li key={link.href}>
-                  <Link href={link.href} className="inline-flex min-h-8 items-center text-sm text-zinc-400 transition hover:text-zinc-200">
+                  <ReportNavigationLink href={link.href} className="inline-flex min-h-8 items-center text-sm text-zinc-400 transition hover:text-zinc-200">
                     {link.label}
-                  </Link>
+                  </ReportNavigationLink>
                 </li>
               ))}
             </ul>

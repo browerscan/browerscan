@@ -181,6 +181,8 @@ export function otherChecks(report: ScanReport): { matched: Note[]; missing: Not
   }
   if (report.network.risk.checked === false) {
     missing.push({ key: 'reputation', label: 'IP reputation', detail: 'The lookup service did not answer. Proxy, VPN and Tor listings are unknown.' });
+  } else if (report.network.risk.measured && Object.values(report.network.risk.measured).includes(false)) {
+    missing.push({ key: 'reputation', label: 'Partial IP reputation', detail: 'Some provider fields were missing. Only confirmed labels count as evidence.' });
   }
   missing.push({ key: 'dns', label: 'DNS resolver', detail: 'A scan does not test DNS. The leak test shows which DNS servers answer for you.' });
   return { matched, missing };

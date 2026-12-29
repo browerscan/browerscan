@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { AnimatePresence } from 'framer-motion';
+import { useState, useEffect, useRef } from 'react';
+import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { ChatButton } from './chat-button';
 import { ChatWindow } from './chat-window';
 import { useChat } from '@/lib/use-chat';
@@ -9,6 +9,7 @@ import { useChat } from '@/lib/use-chat';
 export function ChatWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [shouldPulse, setShouldPulse] = useState(false);
+  const launcher = useRef<HTMLButtonElement>(null);
   const chat = useChat();
 
   // Start pulse animation after 15 seconds
@@ -32,8 +33,8 @@ export function ChatWidget() {
   };
 
   return (
-    <>
-      <AnimatePresence>
+    <MotionConfig reducedMotion="user">
+      <AnimatePresence onExitComplete={() => launcher.current?.focus({ preventScroll: true })}>
         {isOpen && (
           <ChatWindow
             messages={chat.messages}
@@ -47,10 +48,11 @@ export function ChatWidget() {
 
       {!isOpen && (
         <ChatButton
+          ref={launcher}
           onClick={handleOpen}
           shouldPulse={shouldPulse}
         />
       )}
-    </>
+    </MotionConfig>
   );
 }

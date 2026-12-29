@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { lookupIP, getIpIntel } from '../src/services/ipbot';
+import { lookupIpInfo, parseIpInfoResponse } from '../src/services/ip-intel';
 
 const env = {
   IPBOT_API_ORIGIN: 'https://ipbot.example.test',
@@ -68,6 +69,60 @@ afterEach(() => {
 });
 
 describe('IPBot Service', () => {
+  it.each(['', '0.0.0.0', '127.0.0.1', '::1', '::ffff:10.0.0.1', '100.64.0.9'])(
+    'does not look up or score an unavailable public baseline %s', async ip => {
+      const fetchSpy = vi.fn();
+      vi.stubGlobal('fetch', fetchSpy);
+      const result = await getIpIntel(ip, { ...env, IPINFO_TOKEN: '' });
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ ip, riskUnknown: true, fraudScore: 0, isProxy: false, isVpn: false, isTor: false });
+    }
+  );
+
+  it('discards a mismatched IPBot answer before caching and falls back to the requested IP', async () => {
+    const kv = new FakeKV();
+    const ip = '203.0.113.25';
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(jsonResponse(sampleBody))
+      .mockResolvedValueOnce(jsonResponse({ ip, org: 'AS64500 Network' })));
+    const result = await getIpIntel(ip, { ...env, IPINFO_TOKEN: '' }, asKV(kv));
+    expect(result).toMatchObject({ ip, asn: 'AS64500', riskUnknown: true });
+    expect(kv.store.has('ipbot:' + ip)).toBe(false);
+  });
+
+  it('rejects mismatched IPInfo responses and ignores cache entries for other addresses', async () => {
+    const kv = new FakeKV();
+    const ip = '203.0.113.25';
+    const other = parseIpInfoResponse({ ip: '8.8.8.8', org: 'AS9009 Network' });
+    await kv.put('ipinfo:' + ip, JSON.stringify(other));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ ip: '8.8.8.8', org: 'AS9009 Network' })));
+    const result = await lookupIpInfo(ip, '', asKV(kv));
+    expect(result).toMatchObject({ ip, asn: 'UNKNOWN', riskUnknown: true, fraudScore: 0 });
+  });
+
+  it('recognizes equivalent address spellings and ignores untyped flags and out-of-range scores', async () => {
+    const ip = '2001:db8::1';
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({
+      ip: '2001:0db8:0:0:0:0:0:1', network: { asn: 'AS64500' },
+      score: { risk_score: 700 }, classification: { is_proxy: 'false', is_tor: 'false' }
+    })));
+    expect(await lookupIP(ip, env)).toMatchObject({
+      asn: 'AS64500', riskUnknown: true, isProxy: false, isTor: false, fraudScore: 0
+    });
+  });
+
+  it.each([
+    ['AS9009', 85, false],
+    ['AS90090', 0, false],
+    ['AS15169', 50, true],
+    ['AS151690', 0, false]
+  ] as const)('uses complete ASN %s for IPInfo heuristics', (asn, score, hosting) => {
+    const result = parseIpInfoResponse({ ip: '203.0.113.25', org: `${asn} Network` });
+    expect(result.fraudScore).toBe(score);
+    expect(result.isHosting).toBe(hosting);
+    if (!score) expect(result.riskUnknown).toBe(true);
+  });
+
   it('returns null when IPBot is not configured', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);

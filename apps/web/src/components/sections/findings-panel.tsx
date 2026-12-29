@@ -71,12 +71,12 @@ function Notes({ title, items, matched }: { title: string; items: Note[]; matche
   );
 }
 
-export function FindingsPanel({ report }: { report: ScanReport }) {
+export function FindingsPanel({ report, headingId = 'findings-heading' }: { report: ScanReport; headingId?: string }) {
   const items = findings(report);
   const { matched, missing } = otherChecks(report);
   return (
-    <section aria-labelledby="findings-heading" className="space-y-3 rounded-2xl border border-zinc-800 bg-[#101013] p-4 sm:p-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-      <h3 id="findings-heading" className="text-xl font-semibold text-zinc-50">
+    <section aria-labelledby={headingId} className="space-y-3 rounded-2xl border border-zinc-800 bg-[#101013] p-4 sm:p-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+      <h3 id={headingId} className="text-xl font-semibold text-zinc-50">
         {items.length === 0 ? 'Nothing lowered your score' : items.length === 1 ? '1 thing to look at' : `${items.length} things to look at`}
       </h3>
       {items.length === 0 && (

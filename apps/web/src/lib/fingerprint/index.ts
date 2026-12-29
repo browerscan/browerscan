@@ -1,9 +1,9 @@
 /**
  * Browser Fingerprint Collection Service
- * Hybrid approach: FingerprintJS + Custom collectors
+ * Only collect the signals used by the report after an explicit scan.
  */
 
-import FingerprintJS from '@fingerprintjs/fingerprintjs';
+import { requestTool } from '../tool-request';
 import { getCanvasFingerprint } from './canvas';
 import { getWebGLFingerprint } from './webgl';
 import { getAudioFingerprint } from './audio';
@@ -13,7 +13,6 @@ import { getExtendedFingerprint } from './extended';
 import type { ExtendedFingerprint } from '@browserscan/types';
 
 export interface BrowserFingerprint {
-  visitor_id: string;
   canvas_hash: string;
   webgl_vendor: string;
   webgl_renderer: string;
@@ -27,7 +26,6 @@ export interface BrowserFingerprint {
   webrtc_complete: boolean;
   dns_servers: string[];
   audio_hash: string;
-  plugins: string[];
   is_webdriver: boolean;
   is_headless: boolean;
   extended: ExtendedFingerprint;
@@ -36,20 +34,19 @@ export interface BrowserFingerprint {
 /**
  * Collect all browser fingerprints
  */
-export async function collectFingerprint(): Promise<BrowserFingerprint> {
-  // Initialize FingerprintJS
-  const fp = await FingerprintJS.load();
-  const fpResult = await fp.get();
-
+export async function collectFingerprint(signal?: AbortSignal): Promise<BrowserFingerprint> {
+  signal?.throwIfAborted();
   // Collect custom fingerprints in parallel
   const [canvas, webgl, audio, fonts, webrtc, extended] = await Promise.all([
     getCanvasFingerprint(),
     getWebGLFingerprint(),
-    getAudioFingerprint(),
+    getAudioFingerprint(signal),
     getFontsFingerprint(),
-    gatherWebRTC(),
+    gatherWebRTC(undefined, signal),
     getExtendedFingerprint()
   ]);
+
+  signal?.throwIfAborted();
 
   // Get navigator data
   const nav = navigator as Navigator & {
@@ -58,7 +55,6 @@ export async function collectFingerprint(): Promise<BrowserFingerprint> {
   };
 
   return {
-    visitor_id: fpResult.visitorId,
     canvas_hash: canvas,
     webgl_vendor: webgl.vendor,
     webgl_renderer: webgl.renderer,
@@ -72,27 +68,10 @@ export async function collectFingerprint(): Promise<BrowserFingerprint> {
     webrtc_complete: webrtc.complete,
     dns_servers: [], // DNS detection requires external service
     audio_hash: audio,
-    plugins: getPlugins(),
     is_webdriver: detectWebdriver(),
     is_headless: detectHeadless(),
     extended
   };
-}
-
-/**
- * Get browser plugins
- */
-function getPlugins(): string[] {
-  try {
-    const plugins = navigator.plugins;
-    if (!plugins || plugins.length === 0) return [];
-
-    return Array.from(plugins)
-      .slice(0, 10)
-      .map(p => p.name);
-  } catch {
-    return [];
-  }
 }
 
 /**
@@ -161,12 +140,6 @@ function detectWebdriver(): boolean {
  * Detect headless browser
  */
 function detectHeadless(): boolean {
-  // Check for missing plugins (common in headless)
-  if (navigator.plugins.length === 0) {
-    // Could be headless, but also could be privacy settings
-    // Check for other signs
-  }
-
   // Check for missing languages
   if (!navigator.languages || navigator.languages.length === 0) return true;
 
@@ -189,10 +162,44 @@ function detectHeadless(): boolean {
   return false;
 }
 
+export type ScanStage = 'prepare' | 'collect' | 'analyze';
+
+// Some browser APIs (e.g. enumerateDevices in a hidden tab) cannot be aborted.
+// Bound the wait and close the cancellable collectors before returning.
+async function collectWithDeadline(signal: AbortSignal) {
+  signal.throwIfAborted();
+  const collection = new AbortController();
+  const cancel = () => collection.abort(signal.reason);
+  signal.addEventListener('abort', cancel, { once: true });
+  const timer = setTimeout(() => collection.abort(new Error('Browser collection timed out.')), 10_000);
+  try {
+    return await Promise.race([
+      collectFingerprint(collection.signal),
+      new Promise<never>((_, reject) => {
+        collection.signal.addEventListener('abort', () => reject(collection.signal.reason), { once: true });
+      })
+    ]);
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', cancel);
+    collection.abort();
+  }
+}
+
 /** Measure this browser and return the result without storing a report. */
-export async function performScan(apiBase = ''): Promise<{ report: unknown; reading: BrowserFingerprint }> {
-  const reading = await collectFingerprint();
-  return { reading, report: await collect(apiBase, reading, { save: false }) };
+export async function performScan(
+  apiBase = '',
+  onStage?: (stage: ScanStage) => void,
+  signal = new AbortController().signal
+): Promise<{ report: unknown; reading: BrowserFingerprint }> {
+  signal.throwIfAborted();
+  onStage?.('collect');
+  const reading = await collectWithDeadline(signal);
+  signal.throwIfAborted();
+  onStage?.('analyze');
+  const report = await collect(apiBase, reading, { save: false }, signal);
+  signal.throwIfAborted();
+  return { reading, report };
 }
 
 /** Store the readings of a finished scan as a new report. Only call this when the visitor asks for a link. */
@@ -200,24 +207,29 @@ export async function saveScan(apiBase: string, reading: BrowserFingerprint, ip:
   return collect(apiBase, reading, { save: 'link', expected_ip: ip });
 }
 
-async function collect(apiBase: string, reading: BrowserFingerprint, mode: object): Promise<unknown> {
-  const { visitor_id: _local, ...signals } = reading;
-  // A refusal (4xx) stores nothing. After a lost connection or a server error the outcome is unknown.
-  let response: Response;
-  try {
-    response = await fetch(`${apiBase}/api/scan/collect`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...signals, ...mode, scan_id: crypto.randomUUID() })
-    });
-  } catch {
+async function collect(
+  apiBase: string,
+  reading: BrowserFingerprint,
+  mode: { save: false } | { save: 'link'; expected_ip: string },
+  signal?: AbortSignal
+): Promise<unknown> {
+  // A tab can still hold readings from an earlier client version.
+  const { visitor_id: _visitor, plugins: _plugins, ...signals } = reading as BrowserFingerprint & {
+    visitor_id?: unknown;
+    plugins?: unknown;
+  };
+  // A lost response can hide a completed save. Never replay a request automatically.
+  const response = await requestTool<{ data?: unknown; message?: string }>(`${apiBase}/api/scan/collect`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...signals, ...mode, scan_id: crypto.randomUUID() })
+  }, { timeoutMs: 20_000, signal }).catch(() => {
     throw new ScanServiceError('The connection to the scan service failed', false);
+  });
+  if (!response.ok || !response.data?.data) {
+    throw new ScanServiceError(response.data?.message || 'The scan service did not answer', response.status >= 400 && response.status < 500);
   }
-  const payload = await response.json().catch(() => null) as { data?: unknown; message?: string } | null;
-  if (!response.ok || !payload?.data) {
-    throw new ScanServiceError(payload?.message || 'The scan service did not answer', response.status >= 400 && response.status < 500);
-  }
-  return payload.data;
+  return response.data.data;
 }
 
 export class ScanServiceError extends Error {

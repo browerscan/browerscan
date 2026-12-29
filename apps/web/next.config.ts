@@ -36,6 +36,10 @@ const nextConfig: NextConfig = {
 					}
 				]
 			},
+			{
+				source: '/tools/pdf-gen',
+				headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }]
+			},
 			...['/report/:path*', '/api/scan/:path*'].map(source => ({
 				source,
 				headers: [

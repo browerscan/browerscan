@@ -42,7 +42,13 @@ export type NetworkRisk = {
   fraud_score: number;
   /** False when no provider answered, so the flags above are not evidence. Older reports omit it. */
   checked?: boolean;
+  /** Per-field coverage, absent in older saved reports. */
+  measured?: Record<'is_proxy' | 'is_vpn' | 'is_tor' | 'fraud_score', boolean>;
 };
+
+export function hasRiskReading(risk: NetworkRisk, key: keyof NonNullable<NetworkRisk['measured']>): boolean {
+  return risk.checked !== false && (risk.measured?.[key] ?? true);
+}
 
 export type ProtocolFingerprints = {
   /** Edge-observed TLS metadata. This is not a JA3/JA4 ClientHello fingerprint. */

@@ -118,3 +118,14 @@ report paths are unchanged. No migration or cleanup is required.
 3. Never run a destructive D1 migration on a populated table. Add nullable
    columns; backfill with a reversible script.
 4. Verify with real browser QA on the OpenClaw lane before any production deploy.
+
+## Scan history and signal coverage (2026-12-29)
+
+The five most recent results and a selected comparison baseline live in the
+current tab's memory. Only the latest reading can create a saved link, after
+confirmation. Clearing the tab history does not revoke any saved link. Neither
+the dashboard nor the comparison reads a stored report on page load.
+
+The optional `network.risk.measured` metadata distinguishes observed flags
+and scores from missing values. Older records remain readable. No changes to
+IDs, public paths, database schema, routes, schedules or retention. No backfill.

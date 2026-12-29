@@ -7,7 +7,7 @@ import { useSaveReport } from '@/lib/use-live-report';
 
 export function ReportSharing({ report }: { report: ScanReport }) {
   const { scan_id: scanId, timestamp, saved } = report.meta;
-  const save = useSaveReport();
+  const save = useSaveReport(scanId);
   const [open, setOpen] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [manualLink, setManualLink] = useState('');
@@ -52,7 +52,7 @@ export function ReportSharing({ report }: { report: ScanReport }) {
         type="button"
         aria-expanded={open}
         onClick={() => open ? reset() : setOpen(true)}
-        disabled={!valid}
+        disabled={!valid || save.isPending}
         className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-zinc-700 px-4 text-sm font-medium text-zinc-100 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
       >
         Share Link <span aria-hidden="true">{open ? '−' : '+'}</span>

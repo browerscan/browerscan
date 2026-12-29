@@ -190,6 +190,11 @@ app.post('/api/scan/collect', scanRateLimit, validateBody(ClientFingerprintSchem
         is_vpn: ipIntel.isVpn,
         is_tor: ipIntel.isTor,
         fraud_score: ipIntel.fraudScore,
+        // Older cached defaults cannot establish a negative reading.
+        measured: ipIntel.measured ?? {
+          is_proxy: ipIntel.isProxy, is_vpn: ipIntel.isVpn, is_tor: ipIntel.isTor,
+          fraud_score: ipIntel.fraudScore > 0
+        },
         ...(ipIntel.riskUnknown ? { checked: false } : {})
       },
       protocols: buildProtocolFingerprints(
@@ -254,7 +259,7 @@ app.post('/api/scan/collect', scanRateLimit, validateBody(ClientFingerprintSchem
       score: scoreCard,
       identity: {
         ip: cfData.ip,
-        asn: ipIntel.org.startsWith(ipIntel.asn) ? ipIntel.org : `${ipIntel.asn} ${ipIntel.org}`,
+        asn: ipIntel.org.trim().split(/\s+/, 1)[0] === ipIntel.asn ? ipIntel.org : `${ipIntel.asn} ${ipIntel.org}`,
         location: `${ipIntel.city}, ${ipIntel.country}`,
         browser: `${parsedUA.browser} ${parsedUA.browserVersion}`.trim(),
         os: `${parsedUA.os} ${parsedUA.osVersion}`.trim(),
@@ -389,7 +394,10 @@ app.post('/api/scan/:id/pdf', async (c) => {
 app.post('/api/tools/ip-lookup', toolRateLimit, validateBody(IpLookupSchema), async (c) => {
   try {
     const body = getValidatedBody<IpLookupInput>(c);
-    const ip = body.ip || c.req.header('cf-connecting-ip') || '8.8.8.8';
+    const ip = body.ip || c.req.header('cf-connecting-ip');
+    if (!ip) {
+      return c.json({ status: 'error', message: 'No IP address given and none observed on the request' }, 400);
+    }
 
     const intel = await getIpIntel(ip, c.env, c.env.IPINFO_CACHE_KV);
 

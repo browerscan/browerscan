@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { printGuide, printGuideUpdated } from '@/lib/print-guide';
+import { printGuide } from '@/lib/print-guide';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
@@ -16,7 +16,7 @@ export default function PrivacyPage() {
           ← Back to Knowledge Base
         </Link>
         <h1 className="text-4xl font-semibold text-zinc-50">Scan privacy and report access</h1>
-        <p className="text-sm text-zinc-400">Guidance updated <time dateTime={printGuideUpdated}>{printGuideUpdated}</time></p>
+        <p className="text-sm text-zinc-400">Guidance updated <time dateTime="2026-12-29">29 December 2026</time></p>
         <p className="font-medium text-zinc-100">{printGuide.deletion}</p>
         <p>
           Cloudflare hosts BrowserScan and receives your IP address, request headers and the pages
@@ -72,10 +72,16 @@ export default function PrivacyPage() {
           consistency checks and score.
         </p>
         <p>
-          The browser sends screen and hardware readings, language and time zone settings, plugin
-          names, automation indicators, WebRTC address candidates and rendering, font and audio
+          The browser sends screen and hardware readings, language and time zone settings,
+          automation indicators, WebRTC address candidates and rendering, font and audio
           fingerprints. Reports include fingerprint values, available media device counts and any
-          address identified as a WebRTC leak. FingerprintJS also computes a visitor ID locally.
+          address identified as a WebRTC leak. The scan sends no plugin list. Stopping a scan
+          cancels pending work in this tab. Requests already sent may still reach the service.
+        </p>
+        <p>
+          You can review the last five checks in this tab and compare them without sending another
+          request. A pinned baseline stays available while you compare. Clearing checks, reloading
+          or closing the tab discards the local results. Links you already saved still work.
         </p>
       </section>
       <section className="space-y-3">

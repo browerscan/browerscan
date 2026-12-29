@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowUpRight, Globe2, Monitor } from 'lucide-react';
 import type { ScanReport } from '@browserscan/types';
+import type { ScanStage } from '@/lib/fingerprint';
 import type { Connection } from '@/lib/connection';
 import { useLocalSettings } from '@/lib/use-local-settings';
 import { ScanConsole, type ScanConsoleState } from './scan-console';
@@ -18,9 +19,10 @@ function Fact({ label, value }: { label: string; value?: string }) {
   );
 }
 
-export function ConnectionSummary({ connection, state, report }: {
+export function ConnectionSummary({ connection, state, report, stage }: {
   connection?: Connection;
   state: ScanConsoleState;
+  stage?: ScanStage | null;
   report?: ScanReport;
 }) {
   const settings = useLocalSettings();
@@ -47,7 +49,7 @@ export function ConnectionSummary({ connection, state, report }: {
           <Fact label="Time zone" value={settings?.timezone} />
           <Fact label="Languages" value={settings?.languages} />
         </dl>
-        <ScanConsole state={state} />
+        <ScanConsole state={state} stage={stage} />
         {report && (
           <div className="flex flex-wrap items-center gap-x-4">
             <Link href="/report/network" className={shortcut}>Network report <ArrowUpRight size={15} aria-hidden /></Link>

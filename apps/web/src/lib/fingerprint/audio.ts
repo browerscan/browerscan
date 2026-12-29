@@ -3,7 +3,9 @@
  * Creates a unique hash based on audio processing differences
  */
 
-export async function getAudioFingerprint(): Promise<string> {
+export async function getAudioFingerprint(signal?: AbortSignal): Promise<string> {
+  if (signal?.aborted) return 'unsupported';
+  let context: AudioContext | undefined;
   try {
     // Check for AudioContext support
     const AudioContext = window.AudioContext || (window as Window & { webkitAudioContext?: typeof window.AudioContext }).webkitAudioContext;
@@ -12,11 +14,10 @@ export async function getAudioFingerprint(): Promise<string> {
       return 'unsupported';
     }
 
-    const context = new AudioContext();
+    context = new AudioContext();
     const oscillator = context.createOscillator();
     const analyser = context.createAnalyser();
     const gainNode = context.createGain();
-    const scriptProcessor = context.createScriptProcessor(4096, 1, 1);
 
     // Configure oscillator
     oscillator.type = 'triangle';
@@ -27,15 +28,24 @@ export async function getAudioFingerprint(): Promise<string> {
 
     // Connect nodes
     oscillator.connect(analyser);
-    analyser.connect(scriptProcessor);
-    scriptProcessor.connect(gainNode);
+    analyser.connect(gainNode);
     gainNode.connect(context.destination);
 
     // Start and stop quickly
     oscillator.start(0);
 
     // Wait a bit for audio processing
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await new Promise<void>(resolve => {
+      const finish = () => {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', finish);
+        resolve();
+      };
+      const timer = setTimeout(finish, 100);
+      signal?.addEventListener('abort', finish, { once: true });
+      if (signal?.aborted) finish();
+    });
+    if (signal?.aborted || context.state !== 'running') return 'unsupported';
 
     // Get frequency data
     const frequencyData = new Float32Array(analyser.frequencyBinCount);
@@ -43,25 +53,21 @@ export async function getAudioFingerprint(): Promise<string> {
 
     // Calculate hash from frequency data
     let hash = 0;
+    let hasSample = false;
     for (let i = 0; i < frequencyData.length; i++) {
       if (isFinite(frequencyData[i])) {
+        hasSample = true;
         hash = ((hash << 5) - hash) + Math.floor(frequencyData[i] * 100);
         hash = hash & hash;
       }
     }
 
-    // Cleanup
-    oscillator.stop();
-    oscillator.disconnect();
-    analyser.disconnect();
-    scriptProcessor.disconnect();
-    gainNode.disconnect();
-    context.close();
-
-    return Math.abs(hash).toString(16).padStart(8, '0');
+    return hasSample ? Math.abs(hash).toString(16).padStart(8, '0') : 'unsupported';
   } catch (error) {
     console.error('Audio fingerprint error:', error);
     return 'error';
+  } finally {
+    if (context && context.state !== 'closed') void context.close().catch(() => {});
   }
 }
 
@@ -87,7 +93,7 @@ export function getAudioCapabilities(): {
       state: context.state
     };
 
-    context.close();
+    void context.close().catch(() => {});
     return result;
   } catch {
     return { sampleRate: 0, channelCount: 0, state: 'error' };

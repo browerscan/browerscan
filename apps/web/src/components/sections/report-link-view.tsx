@@ -13,7 +13,7 @@ export function ReportLinkView({ children }: { children: ReactNode }) {
   const valid = ids.length === 1 && isReportId(id);
 
   return (
-    <section className="mx-auto max-w-2xl space-y-4 px-4 py-10">
+    <section id="saved-report" className="mx-auto max-w-2xl scroll-mt-20 space-y-4 px-4 py-10">
       <h1 className="text-3xl font-semibold">{valid ? 'Saved report link' : 'Invalid report link'}</h1>
       {valid ? (
         <>
