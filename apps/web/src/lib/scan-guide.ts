@@ -2,7 +2,7 @@ export const brand = 'BrowserScan';
 export const homeTitle = 'BrowserScan — Public IP, browser fingerprint and trust score';
 export const overview = 'BrowserScan shows the public IP your browser uses to reach this site. A separate live scan checks browser fingerprints, network signals and WebRTC leaks.';
 export const updated = '2026-12-29';
-export const scanNotice = 'A scan sends browser readings to BrowserScan and your IP to lookup and WebRTC services. Results stay in this tab unless you create a share link.';
+export const scanNotice = 'A scan sends your IP address and browser readings to BrowserScan, and your IP to lookup and WebRTC services. The result stays in this tab. We save a report only if you create a share link.';
 export const demoNotice = 'The demo makes no measurements. Sample data only.';
 
 export const guide = [

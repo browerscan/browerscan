@@ -1,6 +1,7 @@
 'use client';
 
 import { FileText, Printer, RefreshCw, ScanLine, Square } from 'lucide-react';
+import { demoNotice } from '@/lib/scan-guide';
 import { CopySummary } from './copy-summary';
 import { ReportSharing } from './report-sharing';
 import { PrintReportButton } from './print-report-button';
@@ -35,6 +36,8 @@ export function ActionPanel({ report, onRescan, onStop, isScanning, onDemo, guid
           <Printer size={16} aria-hidden className="text-sky-300" />Export PDF
         </PrintReportButton>}
       </div>
+      {!report && <p className="text-xs leading-5 text-slate-400">{demoNotice}</p>}
+      {demo && <p className="text-xs leading-5 text-amber-200">Start Scan measures this browser and replaces the sample.</p>}
       {report && (isScanning ? (
         <p role="status" className="text-xs text-amber-200">Showing the previous scan until this check finishes.</p>
       ) : (

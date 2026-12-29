@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { z } from 'zod';
 import Link from 'next/link';
 
@@ -45,7 +45,11 @@ const commonPorts = [
 
 const ipAddress = z.string().ip();
 
+const subscribe = () => () => {};
+
 export default function NetworkExposurePage() {
+  // Before hydration the form cannot validate an entry or intercept native submission.
+  const ready = useSyncExternalStore(subscribe, () => true, () => false);
   const [targetIp, setTargetIp] = useState('');
   const [assessment, setAssessment] = useState<ExposureAssessment | null>(null);
   const [assessing, setAssessing] = useState(false);
@@ -123,6 +127,7 @@ export default function NetworkExposurePage() {
           <div className="flex flex-col gap-3 sm:flex-row">
             <input
               id="network-ip"
+              disabled={!ready}
               value={targetIp}
               onChange={event => { setTargetIp(event.target.value); setError(null); }}
               aria-invalid={!!error && invalid}
@@ -133,7 +138,7 @@ export default function NetworkExposurePage() {
             />
             <button
               type="submit"
-              disabled={assessing}
+              disabled={!ready || assessing}
               className="min-h-11 rounded-xl border border-amber-500/40 bg-amber-500/10 px-6 py-3 text-sm font-medium text-amber-300 hover:bg-amber-500/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 disabled:opacity-50"
             >
               {assessing ? 'Assessing…' : 'Assess network'}
