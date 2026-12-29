@@ -8,6 +8,7 @@ const config = [
 			'out/**',
 			'build/**',
 			'.open-next/**',
+			'.wrangler/**',
 			'.vercel/**',
 			'node_modules/**',
 			'test-results/**',

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { printGuide } from '@/lib/print-guide';
+import { printGuide, printGuideUpdated } from '@/lib/print-guide';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
@@ -16,7 +16,7 @@ export default function PrivacyPage() {
           ← Back to Knowledge Base
         </Link>
         <h1 className="text-4xl font-semibold text-zinc-50">Scan privacy and report access</h1>
-        <p className="text-sm text-zinc-400">Guidance updated <time dateTime="2026-12-29">29 December 2026</time></p>
+        <p className="text-sm text-zinc-400">Guidance updated <time dateTime={printGuideUpdated}>{printGuideUpdated}</time></p>
         <p className="font-medium text-zinc-100">{printGuide.deletion}</p>
         <p>
           Cloudflare hosts BrowserScan and receives your IP address, request headers and the pages
@@ -28,6 +28,19 @@ export default function PrivacyPage() {
           and saved details. It does not clear your clipboard or change a saved report.
         </p>
       </header>
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold text-zinc-100">Local profile and fingerprint tests</h2>
+        <p>
+          The dashboard can display browser settings such as languages, screen size, CPU threads,
+          memory and touch support using this tab. Selecting Canvas, WebGL, Audio or Fonts runs
+          just that test locally. BrowserScan does not upload those individual results.
+          A full scan takes a new set of readings and sends them as described below.
+        </p>
+        <p>
+          Export JSON downloads the visible profile fields. It excludes IP addresses, fingerprint
+          hashes and report IDs. The remaining device details can still identify a configuration.
+        </p>
+      </section>
       <section className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-5">
         <h2 className="text-xl font-semibold text-zinc-100">Who can read a report?</h2>
         <p>

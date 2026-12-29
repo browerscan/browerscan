@@ -1,13 +1,17 @@
 'use client';
 
-import { Fragment, useRef, useState } from 'react';
-import { Check, Copy, Eye, EyeOff, RefreshCw } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ArrowUpRight, Check, Copy, Eye, EyeOff, MapPin, RefreshCw } from 'lucide-react';
+import Link from 'next/link';
 import type { useConnection } from '@/lib/use-connection';
+import type { ScanReport } from '@browserscan/types';
+import { presentJoined } from '@/lib/present';
 
 type Props = ReturnType<typeof useConnection> & {
   hidden: boolean;
   toggle: () => void;
-  hasReport: boolean;
+  report?: ScanReport;
+  isDemo: boolean;
 };
 
 const messages = {
@@ -18,19 +22,18 @@ const messages = {
   offline: 'IP unavailable offline',
   reconnected: 'Refresh to check your IP'
 };
+const tool = 'inline-flex min-h-10 items-center gap-1.5 rounded text-xs font-medium text-[#bac8d9] hover:text-white focus-visible:ring-2 focus-visible:ring-emerald-300 disabled:opacity-50 sm:text-[13px]';
+const shortcut = 'inline-flex min-h-10 items-center gap-1 text-xs font-medium text-[#67e7c6] hover:underline sm:text-[13px]';
 
-const control = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium text-zinc-300 hover:bg-zinc-800 hover:text-white disabled:opacity-50 sm:px-3 sm:text-sm';
-
-export function PublicIp({ reading, refresh, hidden, toggle, hasReport }: Props) {
+export function PublicIp({ reading, refresh, hidden, toggle, report, isDemo }: Props) {
   const { value, state } = reading;
   const [feedback, setFeedback] = useState<'copied' | 'manual'>();
   const address = useRef<HTMLSpanElement>(null);
   const visible = value && !hidden;
-  const locked = state === 'idle' || state === 'offline';
-  const ipv6 = value?.family === 'IPv6';
-  const size = ipv6
-    ? 'text-[clamp(1.375rem,4vw,2.625rem)]'
-    : 'text-[clamp(1.75rem,9vw,3.75rem)]';
+  const ip = isDemo ? report?.identity.ip : visible ? value.ip : undefined;
+  const ipv6 = ip?.includes(':');
+  const location = isDemo ? report?.identity.location : value?.country;
+  const asn = !hidden && report && report.identity.ip === ip ? presentJoined(report.identity.asn) : null;
 
   async function copy() {
     const node = address.current;
@@ -46,57 +49,45 @@ export function PublicIp({ reading, refresh, hidden, toggle, hasReport }: Props)
   }
 
   return (
-    <section aria-labelledby="ip-heading" className="relative isolate flex flex-col items-center py-2 text-center sm:py-6">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_center,rgba(16,185,129,0.09),transparent_70%)]" />
-      <h1 id="ip-heading" className="text-base font-medium tracking-tight text-zinc-300 sm:text-xl">Your public IP address</h1>
-      <div className="mt-2 flex w-full flex-wrap items-center justify-center gap-x-1 gap-y-2 sm:my-2 sm:gap-x-5">
-        <div aria-live="polite" aria-atomic="true" className="flex min-h-11 w-full min-w-0 max-w-full items-center justify-center sm:min-h-[72px] sm:w-auto">
-          {visible ? (
-            <span ref={address} data-private="ip" dir="ltr"
-              className={`select-all font-mono font-semibold leading-tight tracking-tight text-zinc-50 tabular-nums [overflow-wrap:anywhere] selection:bg-emerald-800 ${size}`}>
-              {value.ip.split(':').map((part, i) => <Fragment key={i}>{i > 0 && <>:<wbr /></>}{part}</Fragment>)}
-            </span>
-          ) : (
-            <span className="text-2xl font-semibold tracking-tight text-zinc-200 sm:text-4xl">
-              {state === 'ready' ? 'IP hidden' : messages[state]}
-            </span>
-          )}
+    <div className="contents sm:block sm:min-w-0 sm:flex-1">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <h1 id="ip-heading" className="text-xs font-semibold tracking-wide text-[#b2c1d2] sm:text-sm">
+            {isDemo ? 'Demo IP address' : 'Your public IP address'}
+          </h1>
+          {ip && <span className="rounded border border-emerald-300/20 bg-emerald-300/5 px-1.5 py-0.5 font-mono text-xs text-[#76ebca]">{ipv6 ? 'IPv6' : 'IPv4'}</span>}
         </div>
-        <button type="button" disabled={!visible} onClick={copy} aria-label="Copy IP"
-          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-emerald-400/50 bg-emerald-400/10 px-3 text-sm font-semibold text-emerald-300 hover:bg-emerald-400/20 disabled:opacity-50 sm:px-4">
-          {feedback === 'copied' && visible ? <Check size={17} aria-hidden /> : <Copy size={17} aria-hidden />}
-          Copy IP
-        </button>
-        <div className="flex items-center sm:order-last sm:basis-full sm:justify-center">
-          <span className="order-last hidden sm:order-first sm:mr-3 sm:inline-flex sm:items-center sm:border-r sm:border-zinc-700 sm:pr-5">
-            <Observation value={value} />
-          </span>
-          <button type="button" className={control} disabled={!hidden && !value && !hasReport}
-            onClick={() => { setFeedback(undefined); toggle(); }}>
-            {hidden ? <Eye size={16} aria-hidden /> : <EyeOff size={16} aria-hidden />}
-            {hidden ? 'Show IP' : 'Hide IP'}
-          </button>
-          <button type="button" disabled={locked} className={control} onClick={() => { setFeedback(undefined); refresh(); }}>
-            <RefreshCw size={15} aria-hidden className={state === 'pending' ? 'motion-safe:animate-spin' : ''} />
-            Refresh IP
-          </button>
+        <div aria-live="polite" aria-atomic="true" className="mt-1 flex min-h-9 items-center gap-2 sm:min-h-12">
+          {ip ? (
+            <span data-private="ip" ref={address} dir="ltr"
+              className={`select-all font-mono font-semibold leading-tight tracking-[-0.045em] text-[#f2f7ff] [overflow-wrap:anywhere] ${ipv6 ? 'text-[17px] sm:text-[22px] xl:text-[26px]' : 'text-[clamp(17px,4.6vw,28px)] sm:text-[clamp(22px,2.2vw,34px)]'}`}>
+              {ip}
+            </span>
+          ) : <span className="text-xl font-semibold leading-tight tracking-tight text-slate-200 sm:text-3xl">{state === 'ready' ? 'IP hidden' : messages[state]}</span>}
         </div>
+        <p className="mt-1 flex min-w-0 items-start gap-1.5 text-xs leading-5 text-[#a3b5c9] sm:text-sm">
+          <MapPin className="mt-0.5 shrink-0" size={15} aria-hidden="true" />
+          <span className="[overflow-wrap:anywhere]">{hidden ? 'Address hidden' : location || 'Location unavailable'}{asn && <span> · {asn}</span>}</span>
+        </p>
       </div>
-      <div className="mt-1 sm:hidden"><Observation value={value} /></div>
-      <p role="status" className="text-sm text-emerald-300">
-        {visible && feedback === 'copied' && 'IP copied'}
-        {visible && feedback === 'manual' && 'Clipboard unavailable. Select the address and choose Copy.'}
-      </p>
-    </section>
-  );
-}
-
-function Observation({ value }: { value: Props['reading']['value'] }) {
-  if (!value) return <span className="text-xs text-zinc-400">No current reading</span>;
-  return (
-    <span data-private="observation" className="inline-flex items-center gap-3 text-sm text-zinc-400">
-      <span className="font-mono font-medium text-emerald-300">{value.family}</span>
-      <time dateTime={new Date(value.seen).toISOString()}>Seen at {new Date(value.seen).toLocaleTimeString()}</time>
-    </span>
+      {!isDemo && (
+        <div className="col-span-2 flex flex-wrap items-center justify-between gap-x-2 sm:mt-1 sm:justify-start sm:gap-x-5">
+          <button type="button" className={tool} disabled={!visible} onClick={copy} aria-label="Copy IP">
+            {feedback === 'copied' && visible ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+            {feedback === 'copied' && visible ? 'IP copied' : 'Copy IP'}
+          </button>
+          <button type="button" className={tool} aria-label={hidden ? 'Show IP' : 'Hide IP'} disabled={!hidden && !value && !report} onClick={() => { setFeedback(undefined); toggle(); }}>
+            {hidden ? <Eye size={15} aria-hidden /> : <EyeOff size={15} aria-hidden />}
+            {hidden ? 'Show' : 'Hide'}<span className="hidden sm:inline">IP</span>
+          </button>
+          <button type="button" className={tool} aria-label="Refresh IP" disabled={state === 'idle' || state === 'offline'} onClick={() => { setFeedback(undefined); refresh(); }}>
+            <RefreshCw size={14} aria-hidden className={state === 'pending' ? 'motion-safe:animate-spin' : ''} />Refresh<span className="hidden sm:inline">IP</span>
+          </button>
+          <Link href="/tools/ip-lookup" className={shortcut}>IP Lookup <ArrowUpRight size={14} className="hidden sm:inline" aria-hidden /></Link>
+          <Link href="/tools/leak-test" prefetch={false} className={shortcut}>Leak test <ArrowUpRight size={14} className="hidden sm:inline" aria-hidden /></Link>
+        </div>
+      )}
+      {visible && feedback === 'manual' && <p role="status" className="col-span-2 text-xs text-emerald-200">Clipboard unavailable. Select the address and choose Copy.</p>}
+    </div>
   );
 }

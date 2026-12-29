@@ -1,339 +1,137 @@
 import Link from 'next/link';
+import {
+  ArrowUpRight, ChevronRight, Cookie, Fingerprint, Globe2, MousePointer2,
+  Network, Printer, RadioTower, ShieldCheck, SlidersHorizontal, type LucideIcon
+} from 'lucide-react';
 
-const tools = [
+type Tool = {
+  href: string;
+  title: string;
+  desc: string;
+  scope: string;
+  icon: LucideIcon;
+};
+
+const groups: { title: string; tools: Tool[] }[] = [
   {
-    href: '/tools/ip-lookup',
-    title: 'IP Intelligence',
-    desc: 'Lookup any IP address for geolocation, ASN, proxy detection, and fraud scoring.',
-    icon: '🌐',
-    color: 'emerald'
+    title: 'Network & IP',
+    tools: [
+      {
+        href: '/tools/ip-lookup', title: 'IP Intelligence', icon: Globe2, scope: 'IP lookup',
+        desc: 'Check your IP or enter an address for approximate geolocation, ASN and reputation.'
+      },
+      {
+        href: '/tools/leak-test', title: 'WebRTC & DNS Leak Test', icon: RadioTower, scope: 'Runs on open',
+        desc: 'Compare WebRTC IP evidence, identify DNS resolvers and check IPv6. Opening any result runs all three checks.'
+      },
+      {
+        href: '/tools/port-scan', title: 'Network Exposure Assessment', icon: Network, scope: 'IP lookup',
+        desc: 'Check a public IP for hosting, proxy, VPN and Tor labels. This tool does not probe TCP ports.'
+      }
+    ]
   },
   {
-    href: '/tools/leak-test',
-    title: 'WebRTC & DNS Leak Test',
-    desc: 'Compare WebRTC IP evidence and show an explicit unknown state when DNS resolver evidence is unavailable.',
-    icon: '🔍',
-    color: 'rose'
+    title: 'Browser & reports',
+    tools: [
+      {
+        href: '/', title: 'Browser fingerprint scan', icon: Fingerprint, scope: 'Manual scan',
+        desc: 'Inspect device signals, review mismatches and compare checks after changing your VPN or settings.'
+      },
+      {
+        href: '/tools/cookie-check', title: 'Cookie Analyzer', icon: Cookie, scope: 'This site only',
+        desc: 'See which cookies scripts on this site can read. HttpOnly cookies stay hidden.'
+      },
+      {
+        href: '/tools/pdf-gen', title: 'PDF Report Generator', icon: Printer, scope: 'Scan required',
+        desc: 'Print a completed live report from this tab or save it as a PDF on your device.'
+      }
+    ]
   },
   {
-    href: '/tools/port-scan',
-    title: 'Network Exposure Assessment',
-    desc: 'Inspect ASN, hosting, proxy, VPN, Tor, and reputation signals without pretending to probe TCP ports.',
-    icon: '🔌',
-    color: 'amber'
-  },
-  {
-    href: '/tools/pdf-gen',
-    title: 'PDF Report Generator',
-    desc: 'Open a completed live report for printing or saving as PDF. A demo cannot be exported.',
-    icon: '📄',
-    color: 'sky'
-  },
-  {
-    href: '/tools/cookie-check',
-    title: 'Cookie Analyzer',
-    desc: 'Inspect browser cookies and analyze security flags (Secure, HttpOnly, SameSite).',
-    icon: '🍪',
-    color: 'violet'
+    title: 'Interactive labs',
+    tools: [
+      {
+        href: '/simulation/recaptcha', title: 'reCAPTCHA score simulator', icon: SlidersHorizontal, scope: 'Simulation',
+        desc: 'Move the slider to explore score thresholds. The score is simulated.'
+      },
+      {
+        href: '/simulation/turnstile', title: 'Cloudflare Turnstile', icon: ShieldCheck, scope: 'Verification',
+        desc: 'Try the demo or verify a token with Cloudflare when the live widget is available.'
+      },
+      {
+        href: '/simulation/behavior', title: 'Behavior analysis', icon: MousePointer2, scope: 'Practice area',
+        desc: 'Review pointer movement and timing. Server analysis sends recorded events, so avoid typing private information.'
+      }
+    ]
   }
 ];
 
-const colorMap: Record<string, string> = {
-  emerald: 'border-emerald-500/30 hover:border-emerald-500/60 hover:shadow-emerald-500/10',
-  rose: 'border-rose-500/30 hover:border-rose-500/60 hover:shadow-rose-500/10',
-  amber: 'border-amber-500/30 hover:border-amber-500/60 hover:shadow-amber-500/10',
-  sky: 'border-sky-500/30 hover:border-sky-500/60 hover:shadow-sky-500/10',
-  violet: 'border-violet-500/30 hover:border-violet-500/60 hover:shadow-violet-500/10'
-};
+const results = [
+  { id: 'webrtc', label: 'WebRTC' },
+  { id: 'dns', label: 'DNS' },
+  { id: 'ipv6', label: 'IPv6' }
+];
 
 export default function ToolsIndexPage() {
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-10">
-      <div>
-        <p className="text-xs uppercase tracking-[0.4em] text-zinc-500">BrowserScan</p>
-        <h1 className="text-3xl font-semibold text-zinc-50">Security Tools</h1>
-        <p className="mt-2 text-sm text-zinc-400 max-w-2xl">
-          Choose a check or open the print view for a live scan. Network tools can send your IP address to outside services.
+    <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+      <header className="space-y-2">
+        <h1 className="text-3xl font-semibold tracking-tight text-slate-50">Security Tools</h1>
+        <p className="max-w-2xl text-sm leading-relaxed text-slate-300">
+          Choose a check below. Network tools share the addresses they test with outside services.
         </p>
-      </div>
+      </header>
 
-      <nav aria-label="Security tools" className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {tools.map(tool => (
-          <Link
-            key={tool.href}
-            href={tool.href}
-            aria-label={tool.title}
-            aria-describedby={tool.href.split('/').pop() + '-description'}
-            className={`flex items-start gap-4 rounded-2xl border bg-gradient-to-br from-zinc-950/80 to-zinc-900/40 p-5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-300 ${colorMap[tool.color]}`}
-          >
-            <span aria-hidden="true" className="text-2xl">{tool.icon}</span>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-base font-semibold text-zinc-100">{tool.title}</h2>
-              <p id={tool.href.split('/').pop() + '-description'} className="mt-1 text-sm leading-relaxed text-zinc-400">{tool.desc}</p>
-            </div>
-            <span aria-hidden="true" className="text-zinc-400">→</span>
-          </Link>
+      <nav aria-label="Security tools" className="space-y-5">
+        {groups.map(({ title, tools }) => (
+          <section key={title} className="overflow-hidden rounded-2xl border border-[#252e3b] bg-[#101620]">
+            <h2 className="border-b border-[#252e3b] px-4 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-slate-400 sm:px-5">
+              {title}
+            </h2>
+            <ul className="divide-y divide-[#252e3b]">
+              {tools.map(({ href, title: name, icon: Icon, desc, scope }) => {
+                const description = (href.split('/').pop() || 'scan') + '-description';
+                return (
+                  <li key={href}>
+                    <Link
+                      href={href}
+                      prefetch={false}
+                      aria-label={name}
+                      aria-describedby={description}
+                      className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-4 transition-colors hover:bg-white/[0.035] focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-emerald-300 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:gap-x-4 sm:px-5"
+                    >
+                      <Icon size={19} className="text-[#5de4bf]" aria-hidden />
+                      <h3 className="font-semibold text-slate-100 group-hover:text-[#5de4bf]">{name}</h3>
+                      <span className="col-start-2 row-start-3 text-xs text-slate-400 sm:col-start-3 sm:row-start-1">{scope}</span>
+                      <ChevronRight size={17} aria-hidden className="col-start-3 row-start-1 text-slate-400 group-hover:text-[#5de4bf] sm:col-start-4" />
+                      <p id={description} className="col-span-2 col-start-2 row-start-2 text-sm leading-relaxed text-slate-300">{desc}</p>
+                    </Link>
+                    {href === '/tools/leak-test' && (
+                      <div className="flex flex-wrap gap-2 pb-3 pl-12 pr-4 sm:pl-14">
+                        {results.map(({ id, label }) => (
+                          <Link
+                            key={id}
+                            href={href + '#' + id}
+                            prefetch={false}
+                            aria-label={'Go to ' + label + ' result'}
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[#303c4e] px-2.5 text-xs font-medium text-slate-200 hover:border-emerald-300/60 hover:text-[#5de4bf] focus-visible:outline-2 focus-visible:outline-emerald-300"
+                          >
+                            {label} <ArrowUpRight aria-hidden size={13} />
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         ))}
       </nav>
-      <Link className="inline-flex min-h-11 w-fit items-center text-sm text-emerald-300 underline underline-offset-4" href="/knowledge/privacy">
-        Check data sharing and report retention
+
+      <Link className="inline-flex min-h-11 items-center gap-2 text-sm text-[#5de4bf] underline-offset-4 hover:underline" href="/knowledge/privacy">
+        Check data sharing and report retention <ChevronRight size={15} aria-hidden />
       </Link>
-
-      {/* SEO Content Section */}
-      <section className="mt-12 space-y-8 border-t border-zinc-800 pt-10">
-        <div className="space-y-4">
-          <h2 className="text-xl font-semibold text-zinc-100">
-            Why Browser Security Tools Matter More Than Ever
-          </h2>
-          <p className="text-sm leading-relaxed text-zinc-400">
-            Here is a number that should grab your attention: in 2024, automated bot traffic officially
-            surpassed human traffic on the internet for the first time in a decade. According to the
-            2025 Imperva Bad Bot Report, bots now make up 51% of all web traffic. Bad bots alone
-            account for 37% of that traffic, up from 32% just one year earlier. Think about that.
-            More than a third of everything happening on the internet right now is malicious automation
-            trying to scrape data, take over accounts, or commit fraud.
-          </p>
-          <p className="text-sm leading-relaxed text-zinc-400">
-            This is not some abstract cybersecurity statistic. This directly affects you. If you run
-            a website, bad bots are hitting your servers right now. If you use the internet for banking,
-            shopping, or social media, automated attacks are constantly probing for weaknesses. The
-            security tools on this page help you understand and defend against these threats. They
-            let you see what attackers see when they look at your digital footprint.
-          </p>
-        </div>
-
-        {/* Statistics Table */}
-        <div className="rounded-lg border border-zinc-800 bg-zinc-900/30 p-6">
-          <h3 className="mb-4 text-sm font-semibold text-zinc-100">2024 Internet Threat Landscape</h3>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-zinc-800">
-                  <th className="pb-3 text-left text-xs font-medium text-zinc-500">Metric</th>
-                  <th className="pb-3 text-right text-xs font-medium text-zinc-500">2024</th>
-                  <th className="pb-3 text-right text-xs font-medium text-zinc-500">Change</th>
-                </tr>
-              </thead>
-              <tbody className="text-zinc-300">
-                <tr className="border-b border-zinc-800/50">
-                  <td className="py-3">Total bot traffic share</td>
-                  <td className="py-3 text-right font-mono text-emerald-400">51%</td>
-                  <td className="py-3 text-right text-rose-400">First time exceeding humans</td>
-                </tr>
-                <tr className="border-b border-zinc-800/50">
-                  <td className="py-3">Bad bot traffic share</td>
-                  <td className="py-3 text-right font-mono text-emerald-400">37%</td>
-                  <td className="py-3 text-right text-rose-400">+5% YoY</td>
-                </tr>
-                <tr className="border-b border-zinc-800/50">
-                  <td className="py-3">Travel industry bot attacks</td>
-                  <td className="py-3 text-right font-mono text-amber-400">41%</td>
-                  <td className="py-3 text-right text-rose-400">Most attacked sector</td>
-                </tr>
-                <tr className="border-b border-zinc-800/50">
-                  <td className="py-3">Retail industry bot traffic</td>
-                  <td className="py-3 text-right font-mono text-amber-400">59%</td>
-                  <td className="py-3 text-right text-rose-400">Highest bot %</td>
-                </tr>
-                <tr className="border-b border-zinc-800/50">
-                  <td className="py-3">API-targeted attacks</td>
-                  <td className="py-3 text-right font-mono text-sky-400">44%</td>
-                  <td className="py-3 text-right text-rose-400">vs 10% for web apps</td>
-                </tr>
-                <tr>
-                  <td className="py-3">Account takeover incidents (Dec)</td>
-                  <td className="py-3 text-right font-mono text-rose-400">330,000</td>
-                  <td className="py-3 text-right text-rose-400">+74% YoY</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p className="mt-4 text-xs text-zinc-500">
-            Source: 2025 Imperva Bad Bot Report, Thales Group
-          </p>
-        </div>
-
-        <div className="space-y-4">
-          <h2 className="text-xl font-semibold text-zinc-100">
-            Understanding IP Intelligence and Why It Matters
-          </h2>
-          <p className="text-sm leading-relaxed text-zinc-400">
-            Every device on the internet has an IP address. Think of it like your home address, but
-            for your computer. The thing most people do not realize is that this address carries
-            enormous amounts of information with it. When you connect to a website, that site can
-            instantly determine your approximate location, your internet service provider, whether
-            you are using a VPN or proxy, and even calculate a fraud risk score based on your IP
-            history.
-          </p>
-          <p className="text-sm leading-relaxed text-zinc-400">
-            Our IP Intelligence tool gives you the same visibility that major corporations and fraud
-            detection systems have. You can query any IP address and get back geolocation data,
-            ASN information, VPN and proxy detection, and a fraud score. This is the exact same
-            data that banks use to flag suspicious transactions, that e-commerce sites use to block
-            fraudulent orders, and that streaming services use to enforce geographic restrictions.
-          </p>
-        </div>
-
-        <div className="space-y-4">
-          <h2 className="text-xl font-semibold text-zinc-100">
-            The Problem with WebRTC and DNS Leaks
-          </h2>
-          <p className="text-sm leading-relaxed text-zinc-400">
-            You might be using a VPN to protect your privacy, and you might think you are completely
-            anonymous. Here is the uncomfortable truth: WebRTC leaks can expose your real IP address
-            even when you are connected to a VPN. WebRTC is a browser technology that enables
-            real-time communication like video calls. The problem is that it can bypass your VPN
-            tunnel to establish direct peer-to-peer connections, revealing your actual IP in the
-            process.
-          </p>
-          <p className="text-sm leading-relaxed text-zinc-400">
-            DNS leaks are equally problematic. When you type a website address, your browser needs
-            to look up the IP address associated with that domain. If these DNS requests go through
-            your ISP instead of your VPN, anyone monitoring your connection can see exactly which
-            websites you are visiting. BrowserScan compares WebRTC IP evidence in real time. DNS is
-            only classified when resolver-path evidence exists; otherwise the result stays unknown
-            instead of substituting a public resolver. If an additional public IP is exposed, your
-            VPN may not be providing the isolation you expect.
-          </p>
-        </div>
-
-        <div className="space-y-4">
-          <h2 className="text-xl font-semibold text-zinc-100">
-            Port Scanning: Know Your Attack Surface
-          </h2>
-          <p className="text-sm leading-relaxed text-zinc-400">
-            Imagine your computer has thousands of doors. Each door is a port, and each port can
-            potentially be an entry point for attackers. Port 22 is SSH, used for remote server
-            access. Port 3389 is RDP, used for Windows Remote Desktop. Port 3306 is MySQL databases.
-            If these ports are open and exposed to the internet, attackers can probe them, attempt
-            to brute-force credentials, or exploit vulnerabilities in the services running behind them.
-          </p>
-          <p className="text-sm leading-relaxed text-zinc-400">
-            BrowserScan&apos;s exposure assessment does not open TCP connections. It identifies the public
-            network, hosting, proxy, VPN, Tor, and reputation signals associated with an IP address.
-            To verify open ports on systems you own, use an approved network scanner from a location
-            that can actually reach the target.
-          </p>
-        </div>
-
-        {/* Browser Fingerprint Uniqueness Stats */}
-        <div className="rounded-lg border border-zinc-800 bg-zinc-900/30 p-6">
-          <h3 className="mb-4 text-sm font-semibold text-zinc-100">Browser Fingerprint Uniqueness</h3>
-          <div className="grid gap-4 md:grid-cols-3">
-            <div className="rounded-xl bg-zinc-800/50 p-4 text-center">
-              <p className="text-3xl font-bold text-emerald-400">94%</p>
-              <p className="mt-1 text-xs text-zinc-500">Browsers uniquely identifiable (EFF Panopticlick)</p>
-            </div>
-            <div className="rounded-xl bg-zinc-800/50 p-4 text-center">
-              <p className="text-3xl font-bold text-sky-400">90%+</p>
-              <p className="mt-1 text-xs text-zinc-500">Fingerprint attributes unchanged after 6 months</p>
-            </div>
-            <div className="rounded-xl bg-zinc-800/50 p-4 text-center">
-              <p className="text-3xl font-bold text-amber-400">98%</p>
-              <p className="mt-1 text-xs text-zinc-500">WebGPU classification accuracy (150ms)</p>
-            </div>
-          </div>
-          <p className="mt-4 text-xs text-zinc-500">
-            Sources: EFF Panopticlick, SECURWARE 2024 Research Papers
-          </p>
-        </div>
-
-        <div className="space-y-4">
-          <h2 className="text-xl font-semibold text-zinc-100">
-            Cookie Security: More Than Just Tracking
-          </h2>
-          <p className="text-sm leading-relaxed text-zinc-400">
-            Cookies get a bad reputation because of tracking, but they serve legitimate purposes
-            too. Session cookies keep you logged in. Preference cookies remember your settings.
-            The security question is how these cookies are configured. A cookie without the Secure
-            flag can be intercepted over unencrypted connections. A cookie without HttpOnly can be
-            stolen by malicious JavaScript. A cookie without proper SameSite configuration can be
-            exploited in cross-site request forgery attacks.
-          </p>
-          <p className="text-sm leading-relaxed text-zinc-400">
-            Our cookie analyzer shows you the security flags on every cookie in your browser. This
-            is particularly useful if you are a developer auditing your own site, or if you are a
-            security researcher examining how sites handle sensitive data. GDPR regulators have
-            issued hundreds of millions in fines for improper cookie handling. Understanding cookie
-            security is not optional anymore, it is a compliance requirement.
-          </p>
-        </div>
-
-        <div className="space-y-4">
-          <h2 className="text-xl font-semibold text-zinc-100">
-            PDF Reports: Document and Share Your Findings
-          </h2>
-          <p className="text-sm leading-relaxed text-zinc-400">
-            Sometimes you need to document your browser fingerprint for audit purposes, share findings
-            with a team, or create a baseline for future comparison. Our PDF report generator takes
-            your complete scan results and exports them as a professional document. This includes
-            your trust score, all detected fingerprint attributes, consistency checks, and any leaks
-            or anomalies we found.
-          </p>
-          <p className="text-sm leading-relaxed text-zinc-400">
-            Security professionals use these reports for penetration testing documentation, compliance
-            audits, and incident response. Privacy researchers use them to compare fingerprint
-            uniqueness across different browser configurations. Whatever your use case, having a
-            permanent record of your browser fingerprint is valuable information that you control.
-          </p>
-        </div>
-
-        <div className="space-y-4">
-          <h2 className="text-xl font-semibold text-zinc-100">
-            Who Uses These Tools
-          </h2>
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="rounded-lg border border-zinc-800/60 bg-zinc-900/20 p-4">
-              <h3 className="mb-2 text-sm font-medium text-emerald-400">Security Professionals</h3>
-              <p className="text-xs text-zinc-500">
-                Penetration testers, red teams, and security auditors use these tools to assess
-                their own visibility and test detection systems. Understanding your fingerprint
-                is essential for effective security testing.
-              </p>
-            </div>
-            <div className="rounded-lg border border-zinc-800/60 bg-zinc-900/20 p-4">
-              <h3 className="mb-2 text-sm font-medium text-sky-400">Privacy Researchers</h3>
-              <p className="text-xs text-zinc-500">
-                Academic researchers studying fingerprinting techniques, tracking ecosystems,
-                and privacy-preserving technologies rely on tools like these to gather data
-                and validate their findings.
-              </p>
-            </div>
-            <div className="rounded-lg border border-zinc-800/60 bg-zinc-900/20 p-4">
-              <h3 className="mb-2 text-sm font-medium text-amber-400">Developers</h3>
-              <p className="text-xs text-zinc-500">
-                Building anti-fraud systems, bot detection, or user verification requires
-                understanding real browser fingerprints. These tools show you what real
-                browser data looks like.
-              </p>
-            </div>
-            <div className="rounded-lg border border-zinc-800/60 bg-zinc-900/20 p-4">
-              <h3 className="mb-2 text-sm font-medium text-violet-400">Privacy-Conscious Users</h3>
-              <p className="text-xs text-zinc-500">
-                If you care about your online privacy, you need to understand how you are
-                being tracked. These tools give you visibility into your digital footprint
-                so you can make informed decisions.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-4">
-          <h2 className="text-xl font-semibold text-zinc-100">
-            Privacy and Data Handling
-          </h2>
-          <p className="text-sm leading-relaxed text-zinc-400">
-            IP lookups can be cached. A live scan saves your IP and browser signals.
-            Printing uses the report in this tab. Automatic deletion of server records is unconfirmed.
-          </p>
-          <p className="text-sm leading-relaxed text-zinc-400">
-            If you have questions about our data practices, read our privacy policy or contact us
-            at Privacy@BrowserScan.org. We are transparent about what we collect and why. In a
-            world where 37% of internet traffic is malicious bots, trust is everything. We earn
-            that trust by respecting your privacy.
-          </p>
-        </div>
-      </section>
     </div>
   );
 }

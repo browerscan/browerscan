@@ -32,13 +32,13 @@ const schema = {
 
 export default function HomePage() {
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-2 px-4 pb-10 pt-2 sm:space-y-4 sm:pt-4">
+    <div className="mx-auto w-full max-w-[1240px] space-y-4 px-3 pb-10 pt-3 sm:space-y-5 sm:px-6 sm:pt-5 xl:px-9 xl:pt-7">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }} />
       <noscript>
         <p>To see your public IP, start a scan or view the demo, turn on JavaScript. Read the guide below or open the <a href="/index.md" className="underline">Markdown guide</a>.</p>
       </noscript>
       <ScanDashboard />
-      <section aria-labelledby="guide" className="border-t border-zinc-800 pt-7">
+      <section aria-labelledby="guide" className="border-t border-[#252e3b] pt-7">
         <div className="mb-6 flex flex-wrap items-baseline justify-between gap-3">
           <h2 id="guide" className="scroll-mt-24 text-2xl font-semibold">Browser fingerprint guide</h2>
           <a href="/index.md" className="text-sm text-emerald-300 underline underline-offset-4" type="text/markdown">Read as Markdown</a>
@@ -53,7 +53,7 @@ export default function HomePage() {
         </div>
         <p className="mt-6 flex flex-wrap gap-4 text-sm text-zinc-400">
           <Link className="underline" href="/knowledge/privacy">Privacy and report access</Link>
-          <span>Guide updated <time dateTime={updated}>28 December 2026</time></span>
+          <span>Guide updated <time dateTime={updated}>29 December 2026</time></span>
         </p>
       </section>
     </div>

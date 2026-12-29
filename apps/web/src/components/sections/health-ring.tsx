@@ -1,149 +1,30 @@
-'use client';
+import { Fingerprint } from 'lucide-react';
+import type { ScanReport } from '@browserscan/types';
 
-import { motion, useReducedMotion, useSpring, useTransform } from 'framer-motion';
-import { useEffect } from 'react';
-import Link from 'next/link';
-import { gradeColors } from '@/lib/utils';
+type Props = { score?: ScanReport['score']; scanning: boolean; gaps: number };
 
-interface HealthRingProps {
-  score: number;
-  grade: string;
-  verdict: string;
-  isLoading?: boolean;
-  /** Checks without a usable reading. A high score with gaps is not a low-risk result. */
-  gaps?: number;
-}
-
-const circleLength = 440;
-
-export function HealthRing({ score, grade, verdict, isLoading, gaps = 0 }: HealthRingProps) {
-  const still = useReducedMotion();
-  const progress = useSpring(0, { stiffness: 90, damping: 20 });
-
-  useEffect(() => {
-    if (!isLoading) {
-      if (still) progress.jump(score);
-      else progress.set(score);
-    }
-  }, [progress, score, isLoading, still]);
-
-  const dashOffset = useTransform(progress, (value) => circleLength - (circleLength * value) / 100);
-  const tone = gradeColors[grade] ?? 'text-zinc-100';
-  const label = gaps > 0 && score >= 85 ? 'Incomplete result' : verdict;
-
-  // Loading animation
-  useEffect(() => {
-    if (isLoading) {
-      let frame: number;
-      let angle = 0;
-
-      const animate = () => {
-        angle = (angle + 2) % 100;
-        progress.set(angle);
-        frame = requestAnimationFrame(animate);
-      };
-
-      frame = requestAnimationFrame(animate);
-      return () => cancelAnimationFrame(frame);
-    }
-  }, [isLoading, progress]);
+/** A fingerprint marks an idle check. A numeric arc only represents a finished measurement. */
+export function HealthRing({ score, scanning, gaps }: Props) {
+  const color = !score ? '#5de4bf' : score.total < 60 ? '#ff838e' : score.total < 85 || gaps ? '#ffc179' : '#5de4bf';
+  const label = score && (gaps && score.total >= 85 ? 'Incomplete' : score.verdict);
 
   return (
-    <div
-      className="flex items-center gap-5 rounded-2xl border border-zinc-800 bg-[#101013] p-4 sm:p-6 lg:flex-col"
-      role="region"
-      aria-label="Trust score visualization"
-    >
-      <div
-        className="relative flex shrink-0 items-center justify-center"
-        role="img"
-        aria-label={isLoading ? 'Analyzing your browser fingerprint' : `Trust score: ${score} out of 100, grade ${grade}, verdict: ${label}`}
-      >
-        <svg
-          viewBox="0 0 160 160"
-          className="h-28 w-28 lg:h-48 lg:w-48"
-          aria-hidden="true"
-        >
-          {/* Background circle */}
-          <circle
-            cx="80"
-            cy="80"
-            r="70"
-            stroke="#27272a"
-            strokeWidth="8"
-            fill="transparent"
-            strokeLinecap="round"
-          />
-          {/* Progress circle with glow */}
-          <motion.circle
-            cx="80"
-            cy="80"
-            r="70"
-            stroke="url(#ringGradient)"
-            strokeWidth="8"
-            fill="transparent"
-            strokeDasharray={circleLength}
-            style={{
-              strokeDashoffset: dashOffset,
-              filter: 'drop-shadow(0 0 8px rgba(16, 185, 129, 0.4))'
-            }}
-            strokeLinecap="round"
-            className={isLoading ? 'opacity-60' : ''}
-          />
-          <defs>
-            <linearGradient id="ringGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#f43f5e" />
-              <stop offset="50%" stopColor="#f59e0b" />
-              <stop offset="100%" stopColor="#10b981" />
-            </linearGradient>
-          </defs>
-        </svg>
-
-        {/* Center content */}
-        <div
-          className="absolute text-center"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-        >
-          {isLoading ? (
-            <>
-              <div className="text-4xl font-semibold text-zinc-400 animate-pulse" aria-label="Score not available">--</div>
-              <p className="text-sm text-zinc-500 mt-2">Analyzing...</p>
-            </>
-          ) : (
-            <>
-              <motion.p
-                className="text-4xl font-semibold leading-none text-zinc-50 lg:text-6xl"
-                initial={still ? false : { scale: 0.5, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ delay: 0.3, type: 'spring' }}
-                aria-label={`Trust score ${score} out of 100`}
-              >
-                {score}
-              </motion.p>
-              <motion.p
-                className={`mt-1 text-base font-semibold lg:text-xl ${tone}`}
-                initial={still ? false : { opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.5 }}
-                aria-label={`Grade ${grade}`}
-              >
-                {grade}
-              </motion.p>
-            </>
-          )}
+    <div role={score ? 'region' : undefined} aria-label={score ? 'Trust score visualization' : undefined}
+      className="relative grid aspect-square w-[88px] shrink-0 place-items-center self-center sm:w-[136px] xl:w-[158px]" style={{ color }}>
+      <svg aria-hidden="true" viewBox="0 0 160 160" className="absolute inset-0 h-full w-full fill-none">
+        <circle cx="80" cy="80" r="74" pathLength={120} stroke="currentColor" strokeWidth="4" strokeDasharray="0.3 1.7" opacity=".48" />
+        <circle cx="80" cy="80" r="65" stroke="#263747" strokeWidth="7" />
+        <circle cx="80" cy="80" r="65" pathLength={100} stroke="currentColor" strokeWidth={score ? 7 : 2.5}
+          strokeDasharray={score ? `${score.total} 100` : '4 2.25'} strokeLinecap="round"
+          transform="rotate(-90 80 80)" className={scanning ? 'origin-center motion-safe:animate-spin' : ''} />
+        <circle cx="80" cy="80" r="56" stroke="currentColor" opacity=".13" />
+      </svg>
+      {score ? (
+        <div className="relative text-center" role="img" aria-label={`Trust score: ${score.total} out of 100, grade ${score.grade}, verdict: ${label}`}>
+          <strong className="block text-[26px] font-semibold leading-none tracking-tight tabular-nums sm:text-[44px]">{score.total}</strong>
+          <span className="mt-1 block text-[10px] font-medium uppercase tracking-widest sm:text-xs">Grade {score.grade}</span>
         </div>
-      </div>
-
-      <div className="min-w-0 lg:text-center">
-        <p className="text-lg font-semibold text-zinc-50">{isLoading ? 'Checking this browser' : label}</p>
-        {!isLoading && gaps > 0 && <p className="mt-1 text-sm text-amber-200">{gaps} {gaps === 1 ? 'check' : 'checks'} could not be completed.</p>}
-        <p className="mt-1 text-sm text-zinc-400">
-          Our own rules. Other sites score differently.{' '}
-          <Link href="/knowledge/methodology" className="text-emerald-300 underline underline-offset-4">How it works</Link>
-        </p>
-      </div>
+      ) : <Fingerprint aria-hidden="true" className="h-[43%] w-[43%]" strokeWidth={1.35} />}
     </div>
   );
 }

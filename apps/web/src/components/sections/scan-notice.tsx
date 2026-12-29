@@ -3,9 +3,9 @@ import { scanNotice } from '@/lib/scan-guide';
 
 export function ScanNotice() {
   return (
-    <p className="max-w-3xl text-[13px] leading-5 sm:text-sm text-zinc-300">
+    <p className="max-w-2xl text-xs leading-relaxed text-[#a7b9cd]">
       {scanNotice}{' '}
-      <Link href="/knowledge/privacy" className="text-emerald-300 underline underline-offset-4">
+      <Link href="/knowledge/privacy" className="text-[#77e3c6] underline underline-offset-4">
         How reports are shared and kept
       </Link>
     </p>

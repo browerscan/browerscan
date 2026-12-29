@@ -1,24 +1,45 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-
-let cached: { timezone?: string; languages?: string } | undefined;
+import { requestInfo } from './connection';
 
 function read() {
-  if (cached) return cached;
   let timezone: string | undefined;
   try {
     timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   } catch {
-    // Leave it unavailable.
+    // Intl may be disabled by privacy settings.
   }
   const languages = (navigator.languages ?? [navigator.language]).filter(Boolean).slice(0, 3).join(', ');
-  return (cached = { timezone: timezone?.replace(/_/g, ' '), languages });
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  return {
+    ...requestInfo(navigator.userAgent),
+    timezone: timezone?.replace(/_/g, ' '),
+    languages,
+    screen: screen.width && screen.height ? `${screen.width} × ${screen.height}` : undefined,
+    threads: navigator.hardwareConcurrency || undefined,
+    memory,
+    touch: navigator.maxTouchPoints,
+    colorDepth: screen.colorDepth,
+    pixelRatio: window.devicePixelRatio
+  };
 }
 
-const subscribe = () => () => {};
+let cached: ReturnType<typeof read> | undefined;
+const snapshot = () => cached ??= read();
+function subscribe(onChange: () => void) {
+  const update = () => { cached = undefined; onChange(); };
+  window.addEventListener('resize', update);
+  window.addEventListener('focus', update);
+  window.addEventListener('languagechange', update);
+  return () => {
+    window.removeEventListener('resize', update);
+    window.removeEventListener('focus', update);
+    window.removeEventListener('languagechange', update);
+  };
+}
 
-/** Two settings every page can read without a request. Undefined before hydration. */
+/** Passive browser settings for local display. No network, storage or rendering tests. */
 export function useLocalSettings() {
-  return useSyncExternalStore(subscribe, read, () => undefined);
+  return useSyncExternalStore(subscribe, snapshot, () => undefined);
 }

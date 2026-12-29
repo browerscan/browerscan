@@ -1,62 +1,88 @@
-import Link from 'next/link';
-import { ArrowUpRight, Globe2, Monitor } from 'lucide-react';
+'use client';
+
+import { useState } from 'react';
+import {
+  AppWindow, Boxes, Clock3, Cpu, Database, Download, Globe2, Languages, LockKeyhole,
+  Monitor, MousePointer2, Network, PanelsTopLeft, Ratio, type LucideIcon
+} from 'lucide-react';
 import type { ScanReport } from '@browserscan/types';
-import type { ScanStage } from '@/lib/fingerprint';
 import type { Connection } from '@/lib/connection';
 import { useLocalSettings } from '@/lib/use-local-settings';
-import { ScanConsole, type ScanConsoleState } from './scan-console';
+import { present, presentJoined } from '@/lib/present';
 
-const shortcut = 'inline-flex min-h-8 items-center gap-1 text-sm font-medium text-emerald-300 hover:underline';
-const heading = 'flex items-center gap-2 text-base font-semibold text-zinc-100 sm:text-lg';
-const section = 'min-w-0 space-y-1.5 px-4 py-2.5 sm:space-y-4 sm:px-6 sm:py-5';
+type Fact = [string, LucideIcon, string | null | undefined];
+const units = (value: number | undefined, unit: string) => value && value > 0 ? value + unit : null;
 
-function Fact({ label, value }: { label: string; value?: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-2 text-sm">
-      <dt className="shrink-0 text-zinc-400">{label}</dt>
-      <dd data-private="fact" className="text-right font-mono text-zinc-100 [overflow-wrap:anywhere]">{value || 'Unavailable'}</dd>
-    </div>
-  );
-}
-
-export function ConnectionSummary({ connection, state, report, stage }: {
+export function ConnectionSummary({ connection, report, isDemo }: {
   connection?: Connection;
-  state: ScanConsoleState;
-  stage?: ScanStage | null;
   report?: ScanReport;
+  isDemo: boolean;
 }) {
   const settings = useLocalSettings();
+  const [feedback, setFeedback] = useState('');
+  const local = report ? undefined : settings;
+  const hw = report?.fingerprint.hardware;
+  const sw = report?.fingerprint.software;
+  const ext = report?.fingerprint.extended;
+  const protocols = report?.network.protocols;
+  const touch = report ? ext?.touch_points : local?.touch;
+  const facts: Fact[] = [
+    ['Browser', AppWindow, report ? presentJoined(report.identity.browser) : local?.browser ?? connection?.browser],
+    ['Platform', Boxes, report ? presentJoined(report.identity.os) : local?.platform ?? connection?.platform],
+    ['Display', Monitor, hw ? present(hw.screen)?.replace(/(\d)x(\d)/, '$1 × $2') : local?.screen],
+    ['Time zone', Clock3, sw ? present(sw.timezone_name) : local?.timezone],
+    ['Languages', Languages, sw ? sw.languages.map(present).filter(Boolean).join(', ') : local?.languages],
+    ['Touch input', MousePointer2, touch === undefined ? null : touch > 0 ? `${touch} touch points` : 'None reported'],
+    ['CPU threads', Cpu, present(hw?.concurrency ?? local?.threads)],
+    ['Memory', Database, units(hw?.memory ?? local?.memory, ' GB')],
+    ['Pixel ratio', Ratio, units(ext?.pixel_ratio ?? local?.pixelRatio, '×')],
+    ['Color depth', PanelsTopLeft, units(ext?.color_depth ?? local?.colorDepth, ' bit')],
+    ['Protocol', Network, protocols ? present(protocols.http_version) : connection?.http],
+    ['Encryption', LockKeyhole, protocols ? present(protocols.tls_version) : connection?.tls]
+  ];
+
+  function download() {
+    try {
+      const profile = Object.fromEntries(facts.map(([name, , value]) => [name, value || null]));
+      const scope = isDemo ? 'demo' : report ? 'scan' : 'local';
+      const file = new Blob([JSON.stringify({ scope, profile }, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `browserscan-${scope}-profile.json`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setFeedback('Download requested. Includes the fields shown here only.');
+    } catch {
+      setFeedback('This browser could not download the profile.');
+    }
+  }
+
   return (
-    <div className="grid divide-y divide-zinc-800 md:grid-cols-2 md:divide-x md:divide-y-0">
-      <section className={section}>
-        <div className="flex items-center justify-between gap-2">
-          <h2 className={heading}><Globe2 size={19} aria-hidden className="text-emerald-400" />Connection</h2>
-          <Link href="/tools/ip-lookup" className={shortcut}>IP Lookup <ArrowUpRight size={15} aria-hidden /></Link>
-        </div>
-        <dl className="space-y-1 sm:space-y-3">
-          <Fact label="Exit country" value={connection?.country} />
-          <Fact label="Protocol" value={[connection?.http, connection?.tls].filter(Boolean).join(' · ')} />
-        </dl>
-        <p className="text-xs leading-5 text-zinc-400 sm:text-sm">This can be your VPN’s location.</p>
-      </section>
-      <section className={section}>
-        <div className="flex flex-wrap items-center justify-between gap-x-2">
-          <h2 className={heading}><Monitor size={19} aria-hidden className="text-sky-300" />Browser &amp; checks</h2>
-          <Link href="/tools/leak-test" prefetch={false} className={shortcut}>Leak test <ArrowUpRight size={15} aria-hidden /></Link>
-        </div>
-        <dl className="space-y-1 sm:space-y-3">
-          <Fact label="Browser" value={[connection?.browser, connection?.platform].filter(Boolean).join(' · ')} />
-          <Fact label="Time zone" value={settings?.timezone} />
-          <Fact label="Languages" value={settings?.languages} />
-        </dl>
-        <ScanConsole state={state} stage={stage} />
-        {report && (
-          <div className="flex flex-wrap items-center gap-x-4">
-            <Link href="/report/network" className={shortcut}>Network report <ArrowUpRight size={15} aria-hidden /></Link>
-            <Link href="/report/software" className={shortcut}>Browser details <ArrowUpRight size={15} aria-hidden /></Link>
+    <section className="overflow-hidden rounded-2xl border border-[#252e3b] bg-[#101620]" aria-labelledby="profile-title">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 border-b border-[#232c3a] px-4 py-1.5 sm:px-5">
+        <h2 id="profile-title" className="flex items-center gap-2 text-sm font-semibold text-slate-100 sm:text-base">
+          <Globe2 size={17} aria-hidden className="text-sky-300" />Browser profile
+        </h2>
+        <button type="button" onClick={download} disabled={!report && !settings}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-xs font-medium text-slate-300 hover:text-white focus-visible:ring-2 focus-visible:ring-emerald-300">
+          <Download size={14} aria-hidden />Export JSON
+        </button>
+      </div>
+      <dl className="grid grid-cols-2 gap-x-5 gap-y-3.5 px-4 py-4 sm:px-5 md:grid-cols-3 xl:gap-x-9">
+        {facts.map(([label, Icon, value]) => (
+          <div key={label} className="flex min-w-0 flex-col gap-1 min-[1280px]:grid min-[1280px]:grid-cols-[6.8rem_minmax(0,1fr)] min-[1280px]:items-baseline">
+            <dt className="flex items-center gap-2 text-xs text-[#a3b1c5]"><Icon size={14} aria-hidden className="shrink-0 text-[#8292aa]" />{label}</dt>
+            <dd data-private="fact" className={`min-w-0 text-[13px] font-medium leading-5 [overflow-wrap:anywhere] ${value ? 'text-slate-100' : 'text-slate-400'}`}>
+              {value || (report ? 'Not measured' : 'Unavailable')}
+            </dd>
           </div>
-        )}
-      </section>
-    </div>
+        ))}
+      </dl>
+      <p className="border-t border-[#232c3a] px-4 py-2.5 text-xs leading-5 text-slate-400 sm:px-5">
+        {isDemo ? 'Example profile. These are sample values.' : report ? 'Recorded during this scan. Run again to update the readings.' : 'Browser settings are read locally. Protocol details come from the IP check.'}
+        <span role="status" className="ml-2 text-emerald-200">{feedback}</span>
+      </p>
+    </section>
   );
 }

@@ -40,7 +40,7 @@ export function publicAddress(value: string): string | undefined {
 const protocols = new Map([['http/1.0', 'HTTP/1.0'], ['http/1.1', 'HTTP/1.1'], ['http/2', 'HTTP/2'], ['http/3', 'HTTP/3']]);
 const versions = new Map([['TLSv1.2', 'TLS 1.2'], ['TLSv1.3', 'TLS 1.3']]);
 
-function requestInfo(agent: string) {
+export function requestInfo(agent: string) {
   // Display broad labels only, never a version, device model or raw header.
   const browser = /Edg(?:A|iOS)?\//.test(agent) ? 'Edge'
     : /Firefox\/|FxiOS\//.test(agent) ? 'Firefox'

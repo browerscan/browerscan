@@ -1,4 +1,4 @@
-export const printGuideUpdated = '2026-12-28';
+export { updated as printGuideUpdated } from './scan-guide';
 
 export const printGuide = {
   prerequisite: 'Only a completed live scan can be printed. A demo cannot be exported.',

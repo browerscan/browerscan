@@ -38,9 +38,9 @@ export default function RootLayout({
 			<body className="antialiased">
 				<QueryProvider>
 					<ToastProvider>
-						<div className="flex min-h-screen flex-col bg-[#09090b] text-zinc-100">
+						<div className="flex min-h-screen flex-col bg-[#080d15] text-zinc-100 lg:pl-[252px]">
 							<Header />
-							<main id="main-content" tabIndex={-1} className="min-w-0 flex-1 scroll-mt-20 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-400">{children}</main>
+							<main id="main-content" tabIndex={-1} className="min-w-0 flex-1 scroll-mt-20 lg:scroll-mt-4 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-400">{children}</main>
 							<Footer />
 						</div>
 					</ToastProvider>

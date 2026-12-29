@@ -3,7 +3,12 @@
 import { useState } from 'react';
 import type { ScanReport } from '@browserscan/types';
 import { RecentChecks } from './recent-checks';
-import { BookOpen, Fingerprint, FileText } from 'lucide-react';
+import { Activity, ChevronRight, ShieldCheck } from 'lucide-react';
+import { FingerprintStrip } from './fingerprint-strip';
+import { SignalSummary } from './signal-summary';
+import { QuickChecks } from './quick-checks';
+import { ScanConsole } from './scan-console';
+import { signalRows } from '@/lib/signal-rows';
 import {
   ActionPanel,
   CompareStrip,
@@ -17,11 +22,9 @@ import {
 import { ChatWidget } from '@/components/chat/chat-widget';
 import { ConnectionSummary } from './connection-summary';
 import { PublicIp } from './public-ip';
-import { demoNotice } from '@/lib/scan-guide';
 import { publicAddress } from '@/lib/connection';
 import { useConnection } from '@/lib/use-connection';
 import { sampleReport } from '@/lib/sample-report';
-import { otherChecks } from '@/lib/findings';
 import { useScanSession, useScanTrigger } from '@/lib/use-live-report';
 
 const modes = [
@@ -29,10 +32,11 @@ const modes = [
 ] as const;
 type Mode = typeof modes[number][0];
 
-function focusResults() {
+function focusResults(showScore = false) {
   const heading = document.getElementById('scan-result');
   heading?.focus({ preventScroll: true });
-  heading?.scrollIntoView({ block: 'start' });
+  const target = showScore ? document.getElementById('dashboard') : heading;
+  target?.scrollIntoView({ block: 'start' });
 }
 
 export function ScanDashboard() {
@@ -47,6 +51,10 @@ export function ScanDashboard() {
   const { data: session } = useScanSession();
   const { report: current, previous, run } = session ?? {};
   const report = isDemo ? sampleReport : current;
+  const visible = isDemo || !hidden;
+  const rows = report && visible ? signalRows(report) : [];
+  const review = rows.filter(row => row.status === 'attention').length;
+  const gaps = rows.filter(row => row.status === 'unknown' && row.key !== 'dns').length;
   const before = baseline ?? (mode === 'current' ? previous : undefined);
   const guided = mode !== 'current';
   const change = mode === 'vpn' ? 'switch your VPN' : 'change one browser setting';
@@ -64,7 +72,7 @@ export function ScanDashboard() {
     scan.mutate(undefined, {
       onSuccess: () => {
         if (guided && current && !baseline) setBaseline(current);
-        requestAnimationFrame(focusResults);
+        requestAnimationFrame(() => focusResults(!current));
       }
     });
   }
@@ -78,61 +86,78 @@ export function ScanDashboard() {
 
   function switchDemo(show: boolean) {
     setDemo(show);
+    if (!show) setCleared(false);
     document.getElementById('main-content')?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
 
   return (
     <>
-      {!isDemo && <PublicIp {...connection} hidden={hidden} toggle={() => setHidden(!hidden)} hasReport={!!current} />}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-sm text-slate-400">
+          <ShieldCheck size={18} className="text-[#5de4bf]" aria-hidden />
+          <span className="hidden sm:inline">BrowserScan</span><ChevronRight size={14} aria-hidden className="hidden sm:inline" />
+          <span className="font-medium text-slate-100">{isDemo ? 'Sample report' : 'Privacy dashboard'}</span>
+        </div>
+        {!isDemo && <ScanConsole state={consoleState} stage={scan.scanStage} />}
+      </div>
       {state === 'offline' && (
         <p role="status" className="rounded-xl border border-amber-400/40 bg-amber-400/5 p-4 text-amber-100">
           You are offline. Live scans need a connection. {report ? 'You can still read this result.' : 'You can still explore the demo and guide.'}
         </p>
       )}
-      {!isDemo && (
-        <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-[#101013]">
-          <ConnectionSummary connection={value} state={consoleState} stage={scan.scanStage} report={hidden ? undefined : current} />
-          {!current && (
-            <div className="grid items-center gap-2 border-t border-zinc-800 bg-zinc-900/60 px-4 py-3 sm:px-6 sm:py-5 lg:grid-cols-[1fr_auto] lg:gap-8">
-              <ScanNotice />
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                  <button type="button" disabled={!online && !isScanning} onClick={isScanning ? scan.stopScan : rescan}
-                    className="inline-flex min-h-11 grow items-center justify-center gap-2 rounded-lg bg-emerald-400 px-2 text-sm font-semibold text-zinc-950 hover:bg-emerald-300 disabled:opacity-60 sm:px-4">
-                    <Fingerprint size={17} aria-hidden className="hidden min-[370px]:block" />
-                    {isScanning ? 'Stop scan' : guided ? 'Scan baseline' : 'Start live scan'}
-                  </button>
-                  <button type="button" disabled={state === 'idle' || isScanning} onClick={() => switchDemo(true)}
-                    className="inline-flex min-h-11 grow items-center justify-center gap-2 rounded-lg border border-zinc-600 px-2 text-sm font-medium text-zinc-100 hover:bg-zinc-800 sm:px-4">
-                    <FileText size={16} aria-hidden className="hidden min-[370px]:block" />
-                    View labeled demo
-                  </button>
-                </div>
-                <p className="text-xs leading-4 text-zinc-400">{demoNotice}</p>
-              </div>
+      {isDemo && (
+        <div role="status" aria-label="Demo report" className="sticky top-[60px] z-30 flex flex-wrap items-center justify-between gap-x-3 rounded-xl border border-amber-400/30 bg-[#231e18] px-4 py-1 text-sm text-amber-200 lg:top-1">
+          <strong>DEMO DATA</strong>
+          <span className="sr-only sm:not-sr-only">These sample values do not describe your browser.</span>
+          <button type="button" className="min-h-11 underline" onClick={() => switchDemo(false)}>Close demo</button>
+        </div>
+      )}
+      <div id="dashboard" className="scroll-mt-20 lg:scroll-mt-5 overflow-hidden rounded-2xl border border-[#2a3949] bg-[#101a27] shadow-lg">
+        <div className="grid min-w-0 gap-3 bg-[radial-gradient(ellipse_at_top_left,rgba(35,156,135,0.16),transparent_61%),linear-gradient(120deg,#101b28,#101623)] p-4 sm:grid-cols-[minmax(0,1fr)_190px] sm:items-center sm:gap-x-6 sm:p-5 xl:grid-cols-[minmax(0,1fr)_215px] xl:px-7 xl:py-6">
+          <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:flex sm:gap-5 xl:gap-8">
+            <div className="flex shrink-0 flex-col items-center gap-1">
+              <HealthRing score={visible ? report?.score : undefined} scanning={isScanning} gaps={gaps} />
+              <p className="text-center text-xs font-medium text-slate-300">{report && visible ? (gaps && report.score.total >= 85 ? 'Incomplete' : report.score.verdict) : 'Not scored'}</p>
             </div>
-          )}
-          {!hidden && (
-            <fieldset disabled={isScanning} className="space-y-2 border-t border-zinc-800 px-3 py-3 sm:px-6">
+            <PublicIp {...connection} hidden={hidden && !isDemo} toggle={() => setHidden(!hidden)} report={report} isDemo={isDemo} />
+          </div>
+          <div className="sm:col-start-1">
+            <ScanNotice />
+          </div>
+          <div className="min-w-0 sm:col-start-2 sm:row-span-2 sm:row-start-1">
+            <ActionPanel key={isDemo ? 'demo' : run ?? 'idle'} report={visible ? report : undefined}
+              onRescan={online && !scan.saving ? rescan : undefined} isScanning={isScanning} onStop={scan.stopScan}
+              guided={guided} onDemo={state === 'idle' || current ? undefined : () => switchDemo(true)} />
+          </div>
+        </div>
+          {!isDemo && !hidden && (
+            <fieldset disabled={isScanning} className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#283647] bg-[#0c1420]/65 px-3 py-2.5 sm:px-5">
               <legend className="sr-only">What are you checking?</legend>
-              <div className="grid max-w-xl grid-cols-3 gap-2">
+              <div className="grid w-full max-w-md grid-cols-3 gap-1 rounded-lg bg-black/20 p-1">
                 {modes.map(([id, label]) => (
                   <label key={id} className="min-w-0 cursor-pointer">
                     <input type="radio" name="mode" className="peer sr-only" checked={mode === id}
                       onChange={() => { setMode(id); setBaseline(null); }} />
-                    <span className="flex min-h-11 items-center justify-center rounded-lg border border-zinc-700 px-1 text-center text-xs text-zinc-300 peer-checked:border-emerald-400/50 peer-checked:bg-emerald-400/10 peer-checked:text-emerald-200 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-400 peer-disabled:opacity-60 sm:text-sm">{label}</span>
+                    <span className="flex min-h-10 items-center justify-center rounded-md border border-transparent px-1 text-center text-xs text-slate-300 peer-checked:border-[#415363] peer-checked:bg-[#233244] peer-checked:text-slate-50 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-400 peer-disabled:opacity-60">{label}</span>
                   </label>
                 ))}
               </div>
-              {guided && <p aria-live="polite" className="text-sm text-zinc-300">{!current
+              {guided && <p aria-live="polite" className="max-w-sm flex-1 basis-56 text-xs leading-5 text-slate-300">{!current
                 ? `Scan once before you ${change}. Keep this tab open.`
                 : !baseline ? `This scan is your baseline. Now ${change} and choose Re-Scan.`
                 : 'Each new scan is compared with the selected baseline.'}</p>}
             </fieldset>
           )}
-        </div>
-      )}
+        {report && visible && (
+          <a href="#signals" className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#283647] bg-[#0d1521] px-4 py-3 text-xs hover:bg-[#192635] sm:px-6">
+            <span className="inline-flex items-center gap-2 text-slate-200"><Activity size={15} aria-hidden />{rows.length} signals</span>
+            <span className="text-amber-300">{review} to review</span>
+            <span className="text-sky-300">{rows.filter(row => row.status === 'unknown').length} unverified</span>
+            <span className="ml-auto inline-flex items-center gap-1 text-emerald-300">See all <ChevronRight size={14} aria-hidden /></span>
+          </a>
+        )}
+      </div>
       {cleared && !current && !isDemo && <p role="status" className="text-sm text-zinc-300">Checks cleared from this tab. Saved report links still work.</p>}
       {scan.scanStopped && !isDemo && <p role="status" className="text-sm text-zinc-300">Scan stopped. No report was saved.{current && ' Your previous result is still shown.'}</p>}
       {scan.isError && !isDemo && (
@@ -146,31 +171,30 @@ export function ScanDashboard() {
           <p>{current.meta.saved === false ? 'This result is only in this tab. It does not update when your connection changes.' : 'This is the copy you saved with a link. It does not update when your connection changes.'}</p>
           {changed && <p className="text-amber-200">Your public IP is now different from the one in this scan. Choose Re-Scan to compare.</p>}
           {hidden && <p>Show IP to view details that can contain addresses.</p>}
-          {hidden && isScanning && <button type="button" className="min-h-11 text-emerald-300 underline" onClick={scan.stopScan}>Stop scan</button>}
         </section>
-      )}
-      {isDemo && (
-        <div role="status" aria-label="Demo report" className="sticky top-[69px] z-30 flex flex-wrap items-center justify-between gap-x-3 rounded-xl border border-amber-500/40 bg-zinc-950 px-4 py-2 text-sm text-amber-200">
-          <h1 className="font-semibold">DEMO DATA</h1>
-          <p className="order-last basis-full sm:order-none sm:basis-auto">These sample values do not describe your browser.</p>
-          <button type="button" className="min-h-11 underline" onClick={() => switchDemo(false)}>Close demo</button>
-        </div>
       )}
       {report && (isDemo || !hidden) && (
         <div key={isDemo ? 'demo' : run} className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
           {!isDemo && session && (
             <RecentChecks current={report} history={session.history} disabled={isScanning || scan.saving} onClear={clear}
-              onCompare={selected => { setBaseline(selected); requestAnimationFrame(focusResults); }} />
+              onCompare={selected => { setBaseline(selected); requestAnimationFrame(() => focusResults()); }} />
           )}
           {!isDemo && baseline && <button type="button" disabled={isScanning} className="min-h-11 text-sm text-emerald-300 underline" onClick={() => setBaseline(null)}>
             {guided ? 'Use current scan as baseline' : 'Compare with previous scan'}
           </button>}
           {!isDemo && before && <CompareStrip key={before.meta.scan_id} before={before} after={report} pinned={!!baseline} />}
-          <div className="grid items-start gap-4 lg:grid-cols-[19rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
-            <HealthRing score={report.score.total} grade={report.score.grade} verdict={report.score.verdict} gaps={otherChecks(report).missing.filter(note => note.key !== 'dns').length} />
-            <FindingsPanel report={report} />
-            <ActionPanel report={report} onRescan={online && !scan.saving ? rescan : undefined} isScanning={isScanning} onStop={scan.stopScan} />
-          </div>
+        </div>
+      )}
+      {visible && (
+        <>
+          <ConnectionSummary key={isDemo ? 'demo-profile' : `profile-${run ?? "local"}`} connection={value} report={report} isDemo={isDemo} />
+          <FingerprintStrip key={isDemo ? 'demo' : run ?? 'local'} report={report} isDemo={isDemo} busy={isScanning} audioHash={isDemo ? undefined : session?.reading.audio_hash} />
+        </>
+      )}
+      {report && visible && (
+        <div key={isDemo ? 'demo-content' : `result-${run}`} className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
+          <SignalSummary rows={rows} isDemo={isDemo} />
+          <FindingsPanel report={report} />
           <div className="grid gap-4 lg:grid-cols-2">
             <IdentityPanel identity={report.identity} />
             <ConnectionReadings report={report} />
@@ -179,12 +203,7 @@ export function ScanDashboard() {
           <ChatWidget />
         </div>
       )}
-      {!report && (
-        <div className="flex flex-wrap items-center justify-between gap-x-3 text-xs text-zinc-400 sm:text-sm">
-          <p>Checking your IP creates no report.</p>
-          <a href="#guide" className="inline-flex min-h-9 items-center gap-1.5 text-emerald-300 hover:underline"><BookOpen size={15} aria-hidden />Read guide</a>
-        </div>
-      )}
+      {!report && <QuickChecks />}
     </>
   );
 }

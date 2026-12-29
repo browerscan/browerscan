@@ -1,47 +1,188 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
+import {
+  AudioLines, BookOpen, Bot, Box, Braces, Cable, ChevronDown, Cookie, Cpu, FileDown, Github,
+  Globe2, LayoutDashboard, ListChecks, LockKeyhole, Menu, MousePointerClick, Network,
+  Palette, Radio, Search, Server, ShieldCheck, Type, X, type LucideIcon
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ReportNavigationLink } from './report-navigation-link';
 
-const navLinks = [
-  { href: '/', label: 'Dashboard' },
-  { href: '/report', label: 'Deep Report' },
-  { href: '/tools', label: 'Tools' },
-  { href: '/simulation', label: 'Lab' },
-  { href: '/knowledge', label: 'Docs' }
+type Destination = { label: string; href: string; icon: LucideIcon; keywords: string };
+type Group = { title: string; href?: string; items: Destination[] };
+
+const dashboard: Destination = { label: 'Dashboard', href: '/', icon: LayoutDashboard, keywords: 'home score live scan compare' };
+const groups: Group[] = [
+  {
+    title: 'Tools', href: '/tools',
+    items: [
+      { label: 'IP Lookup', href: '/tools/ip-lookup', icon: Globe2, keywords: 'address location isp asn reputation' },
+      { label: 'WebRTC leak', href: '/tools/leak-test#webrtc', icon: Radio, keywords: 'ice stun vpn webrtc leak test' },
+      { label: 'DNS leak test', href: '/tools/leak-test#dns', icon: Server, keywords: 'resolvers vpn dns' },
+      { label: 'IPv6 connectivity', href: '/tools/leak-test#ipv6', icon: Network, keywords: 'leak test ip address' },
+      { label: 'Network exposure', href: '/tools/port-scan', icon: Cable, keywords: 'hosting proxy tor vpn port risk' },
+      { label: 'Cookie analyzer', href: '/tools/cookie-check', icon: Cookie, keywords: 'storage cookies' }
+    ]
+  },
+  {
+    title: 'Fingerprinting',
+    items: [
+      { label: 'Canvas', href: '/#canvas', icon: Palette, keywords: 'graphics rendering local test' },
+      { label: 'WebGL', href: '/#webgl', icon: Box, keywords: 'gpu graphics rendering local test' },
+      { label: 'Audio', href: '/#audio', icon: AudioLines, keywords: 'sound local test' },
+      { label: 'Fonts', href: '/#fonts', icon: Type, keywords: 'typeface local test' }
+    ]
+  },
+  {
+    title: 'Deep Report', href: '/report',
+    items: [
+      { label: 'Network signals', href: '/report/network', icon: Network, keywords: 'ip address tls http proxy vpn' },
+      { label: 'Hardware & GPU', href: '/report/hardware', icon: Cpu, keywords: 'fingerprint screen cpu' },
+      { label: 'Software & fonts', href: '/report/software', icon: Braces, keywords: 'browser user agent system time zone timezone languages' },
+      { label: 'Consistency', href: '/report/consistency', icon: ListChecks, keywords: 'checks mismatch' },
+      { label: 'Export', href: '/tools/pdf-gen', icon: FileDown, keywords: 'save print pdf report' }
+    ]
+  },
+  {
+    title: 'Lab', href: '/simulation',
+    items: [
+      { label: 'reCAPTCHA', href: '/simulation/recaptcha', icon: Bot, keywords: 'simulation bot score' },
+      { label: 'Turnstile', href: '/simulation/turnstile', icon: ShieldCheck, keywords: 'simulation cloudflare challenge captcha' },
+      { label: 'Behavior analysis', href: '/simulation/behavior', icon: MousePointerClick, keywords: 'simulation bot keyboard pointer mouse' }
+    ]
+  },
+  {
+    title: 'Docs', href: '/knowledge',
+    items: [
+      { label: 'Methodology', href: '/knowledge/methodology', icon: BookOpen, keywords: 'guide score scoring checks' },
+      { label: 'Privacy policy', href: '/knowledge/privacy', icon: LockKeyhole, keywords: 'reports storage retention sharing' }
+    ]
+  }
 ];
 
-export function Header() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const menuTrigger = useRef<HTMLButtonElement>(null);
-  const pathname = usePathname();
+const desktopQuery = '(min-width: 1024px)';
+function subscribeToWidth(notify: () => void) {
+  const query = window.matchMedia(desktopQuery);
+  query.addEventListener('change', notify);
+  return () => query.removeEventListener('change', notify);
+}
 
-  const isActive = (href: string) => {
-    if (href === '/') return pathname === '/';
-    return pathname.startsWith(href);
+function subscribeToHash(notify: () => void) {
+  window.addEventListener('hashchange', notify);
+  window.addEventListener('popstate', notify);
+  return () => {
+    window.removeEventListener('hashchange', notify);
+    window.removeEventListener('popstate', notify);
   };
+}
+
+const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#5de4bf]';
+const control = cn('inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-slate-300 hover:bg-white/5 hover:text-white', focus);
+
+export function Header() {
+  const pathname = usePathname();
+  const desktop = useSyncExternalStore(subscribeToWidth, () => window.matchMedia(desktopQuery).matches, () => true);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(pathname.startsWith('/simulation') ? [] : ['Lab']));
+  const fragment = useSyncExternalStore(subscribeToHash, () => window.location.hash, () => '');
+  const trigger = useRef<HTMLButtonElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const nav = useRef<HTMLElement>(null);
+
+  function closeMenu() {
+    setMenuOpen(false);
+    setQuery('');
+  }
+
+  function openSearch() {
+    if (!window.matchMedia(desktopQuery).matches) setMenuOpen(true);
+    requestAnimationFrame(() => search.current?.focus());
+  }
+
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if (event.key !== '/' || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select, [role="dialog"]'))) return;
+      event.preventDefault();
+      openSearch();
+    }
+
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, []);
+
+  const words = query.trim().toLowerCase().split(/\s+/);
+  const matches = (item: Destination, title = '') => {
+    const haystack = [item.label, item.keywords, title].join(' ').toLowerCase();
+    return words.every(word => haystack.includes(word));
+  };
+  const filtered = groups.map(group => ({ ...group, items: group.items.filter(item => matches(item, group.title)) }))
+    .filter(group => group.items.length > 0);
+  const showDashboard = matches(dashboard);
+  const hashTarget = pathname + fragment;
+  const active = fragment && groups.some(group => group.items.some(item => item.href === hashTarget))
+    ? hashTarget : pathname === '/tools/leak-test' ? '/tools/leak-test#webrtc' : pathname;
+
+  function destination({ label, href, icon: Icon }: Destination) {
+    const current = active === href;
+    const samePage = href.startsWith(pathname + '#');
+    const node = (
+      <>
+        <Icon aria-hidden size={16} strokeWidth={1.75} className={current ? 'text-[#5de4bf]' : 'text-slate-400'} />
+        {label === 'Export' && !desktop ? 'Export PDF Report' : label}
+      </>
+    );
+    const className = cn(
+      'flex min-h-11 items-center gap-3 rounded-lg px-3 text-[14px] transition-colors lg:min-h-8 lg:text-[13px]', focus,
+      current ? 'bg-[#5de4bf]/10 font-medium text-[#5de4bf]' : 'text-slate-300 hover:bg-white/5 hover:text-white'
+    );
+    // Native fragment changes on the same page keep unsaved readings in memory.
+    if (samePage) return (
+      <a key={href} href={href} className={className} data-destination="" aria-current={current ? 'location' : undefined} onClick={closeMenu}>
+        {node}
+      </a>
+    );
+    return (
+      <ReportNavigationLink
+        key={href} data-destination="" href={href} prefetch={false} aria-current={current ? 'page' : undefined}
+        onClick={closeMenu}
+        className={className}
+      >
+        {node}
+      </ReportNavigationLink>
+    );
+  }
 
   return (
     <header
-      className="sticky top-0 z-50 border-b border-white/5 bg-black/80 backdrop-blur-xl"
+      className="sticky top-0 z-50 border-b border-[#222936] bg-[#0d111a] text-slate-100 lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-[252px] lg:flex-col lg:border-b-0 lg:border-r"
       onKeyDown={event => {
-        if (event.key !== 'Escape' || !mobileMenuOpen) return;
-        setMobileMenuOpen(false);
-        menuTrigger.current?.focus();
+        if (event.key !== 'Escape') return;
+        if (menuOpen) {
+          closeMenu();
+          trigger.current?.focus();
+        } else if (query) {
+          setQuery('');
+          search.current?.focus();
+        }
+      }}
+      onBlur={event => {
+        if (menuOpen && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) closeMenu();
       }}
     >
       <a
         href="#main-content"
         className="fixed left-3 top-3 z-[100] inline-flex min-h-11 -translate-y-[160%] items-center rounded-lg bg-emerald-300 px-4 text-sm font-semibold text-zinc-950 shadow-lg focus:translate-y-0 active:translate-y-0 focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-white"
-        onClick={(event) => {
-          // A repeated fragment navigation can scroll without restoring keyboard focus.
+        onClick={event => {
           const main = document.getElementById('main-content');
           if (!main) return;
-          setMobileMenuOpen(false);
+          closeMenu();
           main.focus({ preventScroll: true });
           if (window.location.hash === event.currentTarget.hash) {
             event.preventDefault();
@@ -51,108 +192,87 @@ export function Header() {
       >
         Skip to main content
       </a>
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
-        {/* Logo */}
-        <Link href="/" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-2">
-          <Image src="/favicon.svg" alt="" width={32} height={32} className="h-8 w-8" />
-          <div className="flex flex-col">
-            <span className="font-mono text-sm font-semibold text-zinc-100">BrowserScan.org</span>
-            <span className="text-[10px] text-zinc-500 hidden sm:block">Browser Trust Analysis</span>
-          </div>
+      <div className="flex h-[60px] shrink-0 items-center justify-between px-3 lg:h-[68px] lg:border-b lg:border-[#222936] lg:px-4">
+        <Link href="/" onClick={closeMenu} aria-label="BrowserScan.org" className={cn('inline-flex min-h-11 items-center gap-2 rounded-lg text-[16px] font-semibold tracking-tight text-white', focus)}>
+          <Image src="/favicon.svg" alt="" width={34} height={34} className="size-[34px]" />
+          <span>BrowserScan<span className="text-[#5de4bf]">.org</span></span>
         </Link>
-
-        {/* Desktop Navigation */}
-        <nav className="hidden items-center gap-1 md:flex">
-          {navLinks.map((link) => (
-            <ReportNavigationLink
-              key={link.href}
-              href={link.href}
-              aria-current={isActive(link.href) ? 'page' : undefined}
-              className={cn(
-                'rounded-lg px-3 py-2 text-sm transition-colors',
-                isActive(link.href)
-                  ? 'bg-zinc-800 text-zinc-100'
-                  : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200'
-              )}
-            >
-              {link.label}
-            </ReportNavigationLink>
-          ))}
-        </nav>
-
-        {/* Actions */}
-        <div className="flex items-center gap-2">
-          <ReportNavigationLink
-            href="/tools/pdf-gen"
-            className="hidden min-h-11 items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm font-medium text-emerald-400 transition hover:bg-emerald-500/20 md:flex"
-          >
-            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            Export
-          </ReportNavigationLink>
-          <a
-            href="https://github.com/browerscan/browerscan"
-            target="_blank"
-            rel="noreferrer"
-            aria-label="View source on GitHub"
-            className="flex h-11 w-11 items-center justify-center rounded-lg border border-zinc-700 p-2 text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
-          >
-            <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path fillRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" clipRule="evenodd" />
-            </svg>
-          </a>
-
-          {/* Mobile Menu Button */}
+        <a aria-label="View source on GitHub" href="https://github.com/browerscan/browerscan" target="_blank" rel="noreferrer" className={cn(control, 'hidden lg:inline-flex')}>
+          <Github size={17} aria-hidden />
+        </a>
+        <div className="flex lg:hidden">
+          <button type="button" aria-label="Search tests" className={control} onClick={openSearch}><Search size={19} aria-hidden /></button>
           <button
-            type="button"
-            ref={menuTrigger}
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
-            aria-expanded={mobileMenuOpen}
-            aria-controls={mobileMenuOpen ? 'mobile-navigation' : undefined}
-            className="flex h-11 w-11 items-center justify-center rounded-lg border border-zinc-700 p-2 text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-200 md:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+            type="button" ref={trigger} onClick={() => menuOpen ? closeMenu() : setMenuOpen(true)}
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen}
+            aria-controls={menuOpen ? 'test-navigation' : undefined} className={control}
           >
-            {mobileMenuOpen ? (
-              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            ) : (
-              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
-            )}
+            {menuOpen ? <X size={21} aria-hidden /> : <Menu size={21} aria-hidden />}
           </button>
         </div>
       </div>
-
-      {/* Mobile Menu */}
-      {mobileMenuOpen && (
-        <div className="border-t border-zinc-800 bg-black/95 md:hidden">
-          <nav id="mobile-navigation" className="mx-auto max-h-[calc(100dvh-4.5rem)] max-w-7xl space-y-1 overflow-y-auto px-4 py-4">
-            {navLinks.map((link) => (
-              <ReportNavigationLink
-                key={link.href}
-                href={link.href}
-                aria-current={isActive(link.href) ? 'page' : undefined}
-                onClick={() => setMobileMenuOpen(false)}
-                className={cn(
-                  'block rounded-lg px-4 py-3 text-sm transition-colors',
-                  isActive(link.href)
-                    ? 'bg-zinc-800 text-zinc-100'
-                    : 'text-zinc-400 hover:bg-zinc-800/50 hover:text-zinc-200'
-                )}
-              >
-                {link.label}
-              </ReportNavigationLink>
-            ))}
-            <ReportNavigationLink
-              href="/tools/pdf-gen"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block rounded-lg bg-emerald-500/10 border border-emerald-500/30 px-4 py-3 text-sm font-medium text-emerald-400 text-center mt-4"
-            >
-              Export PDF Report
-            </ReportNavigationLink>
+      {(desktop || menuOpen) && (
+        <div className={cn(
+          'absolute inset-x-0 top-full max-h-[calc(100dvh-61px)] min-h-0 flex-col border-y border-[#222936] bg-[#0d111a] lg:static lg:flex lg:flex-1 lg:border-y-0',
+          menuOpen ? 'flex' : 'hidden'
+        )}>
+          <div className="mx-3 my-3 flex shrink-0 items-center gap-2 rounded-lg border border-[#2a3343] bg-[#090d15] px-3 text-slate-400 focus-within:border-[#5de4bf]">
+            <Search size={16} aria-hidden />
+            <input
+              ref={search} type="search" value={query} onChange={event => {
+                setQuery(event.target.value);
+                nav.current?.scrollTo(0, 0);
+              }}
+              onKeyDown={event => {
+                if (event.key === 'Enter' || event.key === 'ArrowDown') {
+                  const first = nav.current?.querySelector<HTMLAnchorElement>('a[data-destination]');
+                  if (!first) return;
+                  event.preventDefault();
+                  if (event.key === 'Enter' && query.trim()) first.click();
+                  else first.focus();
+                }
+              }}
+              autoComplete="off" spellCheck={false} aria-label="Search tests" placeholder="Search tests" aria-keyshortcuts="/"
+              className="h-11 min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-slate-400 lg:h-9 lg:text-[13px] [&::-webkit-search-cancel-button]:hidden"
+            />
+            {query ? (
+              <button type="button" aria-label="Clear search" className={cn(control, '-mr-2 lg:size-9')} onClick={() => { setQuery(''); search.current?.focus(); }}>
+                <X size={16} aria-hidden />
+              </button>
+            ) : <kbd aria-hidden="true" className="hidden rounded border border-[#344155] px-1.5 font-mono text-xs lg:block">/</kbd>}
+          </div>
+          <nav ref={nav} id="test-navigation" aria-label="Browser tests" className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-5 [scrollbar-width:thin]">
+            {showDashboard && destination(dashboard)}
+            {filtered.map(({ title, href, items }) => {
+              const expanded = !!query.trim() || !collapsed.has(title);
+              const groupLabel = cn('flex min-h-11 flex-1 items-center rounded-lg pl-3 text-[11px] font-semibold uppercase tracking-[0.13em] lg:min-h-8', pathname === href ? 'text-[#5de4bf]' : 'text-slate-400');
+              return (
+                <div key={title} className="mt-1.5">
+                  <div className="flex items-center gap-1">
+                    {href ? (
+                      <ReportNavigationLink href={href} prefetch={false} onClick={closeMenu} aria-current={pathname === href ? 'page' : undefined}
+                        className={cn(groupLabel, focus, 'hover:bg-white/5 hover:text-white')}>
+                        {title}
+                      </ReportNavigationLink>
+                    ) : <span className={groupLabel}>{title}</span>}
+                    {!query.trim() && (
+                      <button type="button" aria-label={`${expanded ? 'Collapse' : 'Expand'} ${title}`} aria-expanded={expanded}
+                        className={cn(control, 'lg:size-8')}
+                        onClick={() => {
+                          const next = new Set(collapsed);
+                          if (expanded) next.add(title);
+                          else next.delete(title);
+                          setCollapsed(next);
+                        }}>
+                        <ChevronDown size={15} aria-hidden className={expanded ? '' : '-rotate-90'} />
+                      </button>
+                    )}
+                  </div>
+                  {expanded && items.map(destination)}
+                </div>
+              );
+            })}
+            {!showDashboard && !filtered.length && <p role="status" className="px-3 py-4 text-sm text-slate-300">No matches. Try a test name or clear the search.</p>}
           </nav>
         </div>
       )}
