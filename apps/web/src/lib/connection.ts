@@ -37,6 +37,23 @@ export function publicAddress(value: string): string | undefined {
   }
 }
 
+/** Compare local observation times, independent of the server clock. */
+export function dashboardAddress(
+  scanIp: string | undefined, completedAt: number | undefined, connection: Connection | undefined
+) {
+  const scan = publicAddress(scanIp ?? '');
+  const trace = connection && publicAddress(connection.ip);
+  if (!connection || !trace || (scan && completedAt !== undefined && connection.seen <= completedAt)) {
+    return { ip: scan ? scanIp : undefined, fromScan: Boolean(scan), changed: false };
+  }
+  // Without a completion timestamp we cannot establish a post-scan change.
+  return {
+    ip: connection.ip,
+    fromScan: false,
+    changed: Boolean(scan && completedAt !== undefined && connection.seen > completedAt && scan !== trace)
+  };
+}
+
 const protocols = new Map([['http/1.0', 'HTTP/1.0'], ['http/1.1', 'HTTP/1.1'], ['http/2', 'HTTP/2'], ['http/3', 'HTTP/3']]);
 const versions = new Map([['TLSv1.2', 'TLS 1.2'], ['TLSv1.3', 'TLS 1.3']]);
 
@@ -58,7 +75,7 @@ function countryName(code: string) {
   return new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' }).of(code);
 }
 
-export function parseConnection(text: string, hostname: string): Connection | undefined {
+export function parseConnection(text: string, hostname: string, seen = Date.now()): Connection | undefined {
   if (text.length > 8192 || /[<>\0]/.test(text)) return;
   const fields = new Map<string, string>();
   for (const line of text.split(/\r?\n/)) {
@@ -79,11 +96,13 @@ export function parseConnection(text: string, hostname: string): Connection | un
     http: protocols.get(fields.get('http') ?? ''),
     tls: versions.get(fields.get('tls') ?? ''),
     ...requestInfo(fields.get('uag') ?? ''),
-    seen: Date.now()
+    seen
   };
 }
 
 export async function readConnection(signal: AbortSignal) {
+  // A delayed response to an earlier request must not replace a newer scan.
+  const started = Date.now();
   const response = await fetch('/cdn-cgi/trace', {
     method: 'GET', credentials: 'omit', cache: 'no-store', redirect: 'error',
     referrerPolicy: 'no-referrer', mode: 'same-origin', signal
@@ -92,5 +111,5 @@ export async function readConnection(signal: AbortSignal) {
       !/^text\/plain(?:;|$)/i.test(response.headers.get('content-type') ?? '') ||
       Number(response.headers.get('age')) > 0 ||
       /^(HIT|STALE|UPDATING)$/i.test(response.headers.get('cf-cache-status') ?? '')) return;
-  return parseConnection(await response.text(), window.location.hostname);
+  return parseConnection(await response.text(), window.location.hostname, started);
 }

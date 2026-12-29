@@ -1,12 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ScanReport } from '@browserscan/types';
 import { RecentChecks } from './recent-checks';
-import Link from 'next/link';
-import { Activity, ArrowUpRight, ChevronRight, Fingerprint, Radio, Shield, ShieldCheck } from 'lucide-react';
+import { ChevronRight, ShieldCheck } from 'lucide-react';
 import { FingerprintStrip } from './fingerprint-strip';
-import { SignalSummary } from './signal-summary';
+import { SignalSummary, type SignalControls } from './signal-summary';
+import { ReportShortcuts } from './report-shortcuts';
 import { QuickChecks } from './quick-checks';
 import { ScanConsole } from './scan-console';
 import { signalRows } from '@/lib/signal-rows';
@@ -22,16 +22,10 @@ import {
 } from '@/components/sections';
 import { ConnectionSummary } from './connection-summary';
 import { PublicIp } from './public-ip';
-import { publicAddress } from '@/lib/connection';
+import { dashboardAddress } from '@/lib/connection';
 import { useConnection } from '@/lib/use-connection';
 import { sampleReport } from '@/lib/sample-report';
 import { useScanSession, useScanTrigger } from '@/lib/use-live-report';
-
-const sections = [
-  { label: 'Browser', detail: 'System & privacy', href: '/tools#system', Icon: Shield, color: 'text-rose-400', icon: 'bg-rose-400/10 ring-rose-400/20' },
-  { label: 'Fingerprint', detail: '4 local checks', href: '#fingerprints', Icon: Fingerprint, color: 'text-amber-400', icon: 'bg-amber-400/10 ring-amber-400/20' },
-  { label: 'Network', detail: 'Headers & requests', href: '/tools/headers', Icon: Radio, color: 'text-cyan-400', icon: 'bg-cyan-400/10 ring-cyan-400/20' }
-] as const;
 
 const modes = [
   ['current', 'Current check'], ['vpn', 'VPN before/after'], ['settings', 'Settings change']
@@ -39,9 +33,8 @@ const modes = [
 type Mode = typeof modes[number][0];
 
 function focusResults(showScore = false) {
-  const heading = document.getElementById('scan-result');
-  heading?.focus({ preventScroll: true });
-  const target = showScore ? document.getElementById('dashboard') : heading;
+  const target = document.getElementById(showScore ? 'dashboard' : 'scan-result');
+  target?.focus({ preventScroll: true });
   target?.scrollIntoView({ block: 'start' });
 }
 
@@ -59,15 +52,14 @@ export function ScanDashboard() {
   const report = isDemo ? sampleReport : current;
   const visible = isDemo || !hidden;
   const rows = report && visible ? signalRows(report) : [];
-  const review = rows.filter(row => row.status === 'attention').length;
+  const signals = useRef<SignalControls>(null);
   const gaps = rows.filter(row => row.status === 'unknown' && row.key !== 'dns').length;
   const before = baseline ?? (mode === 'current' ? previous : undefined);
   const guided = mode !== 'current';
   const change = mode === 'vpn' ? 'switch your VPN' : 'change one browser setting';
   const isScanning = scan.isPending;
   const online = state !== 'idle' && state !== 'offline';
-  const saved = current && publicAddress(current.identity.ip);
-  const changed = saved && value && saved !== publicAddress(value.ip);
+  const address = dashboardAddress(current?.identity.ip, session?.completedAt, value);
   const consoleState = state === 'offline' ? 'offline' : isScanning ? 'scanning'
     : scan.scanStopped ? 'stopped' : scan.isError ? 'error' : current ? 'complete' : 'idle';
 
@@ -86,6 +78,7 @@ export function ScanDashboard() {
   function clear() {
     setBaseline(null);
     scan.clearScans();
+    if (address.fromScan && value && address.ip !== value.ip) connection.refresh();
     setCleared(true);
     document.getElementById('main-content')?.focus();
   }
@@ -119,14 +112,14 @@ export function ScanDashboard() {
           <button type="button" className="min-h-11 underline" onClick={() => switchDemo(false)}>Close demo</button>
         </div>
       )}
-      <div id="dashboard" data-hidden-address={hidden} className="instrument scroll-mt-20 overflow-hidden rounded-[22px] lg:scroll-mt-5">
+      <div id="dashboard" tabIndex={-1} role="region" aria-label={report && visible ? 'Scan overview' : 'Scan controls'} data-hidden-address={hidden} className="instrument scroll-mt-20 overflow-hidden rounded-[22px] lg:scroll-mt-5">
         <div className="grid min-w-0 gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_190px] sm:items-center sm:gap-x-6 sm:p-5 xl:grid-cols-[minmax(0,1fr)_215px] xl:px-7 xl:py-6">
           <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:flex sm:gap-5 xl:gap-8">
             <div className="flex shrink-0 flex-col items-center gap-1">
               <HealthRing score={visible ? report?.score : undefined} scanning={isScanning} gaps={gaps} />
               <p className="text-center text-xs font-semibold tracking-wide text-slate-300">{report && visible ? (gaps && report.score.total >= 85 ? 'Incomplete' : report.score.verdict) : 'Not scored'}</p>
             </div>
-            <PublicIp {...connection} hidden={hidden && !isDemo} toggle={() => setHidden(!hidden)} report={report} isDemo={isDemo} />
+            <PublicIp key={run} {...connection} address={address} hidden={hidden && !isDemo} toggle={() => setHidden(!hidden)} report={report} isDemo={isDemo} />
           </div>
           <div className="sm:col-start-1">
             <ScanNotice />
@@ -134,7 +127,7 @@ export function ScanDashboard() {
           <div className="min-w-0 sm:col-start-2 sm:row-span-2 sm:row-start-1">
             <ActionPanel key={isDemo ? 'demo' : run ?? 'idle'} report={visible ? report : undefined}
               onRescan={online && !scan.saving ? rescan : undefined} isScanning={isScanning} onStop={scan.stopScan}
-              guided={guided} onDemo={state === 'idle' || current ? undefined : () => switchDemo(true)} />
+              addressChanged={!isDemo && address.changed} guided={guided} onDemo={state === 'idle' || current ? undefined : () => switchDemo(true)} />
           </div>
         </div>
           {!isDemo && !hidden && (
@@ -155,28 +148,16 @@ export function ScanDashboard() {
                 : 'Each new scan is compared with the selected baseline.'}</p>}
             </fieldset>
           )}
+        {current && !isDemo && !hidden && address.changed && (
+          <p role="status" className="border-t border-amber-300/15 bg-amber-400/5 px-4 py-3 text-sm text-amber-200 sm:px-6">
+            Your current IP differs from the scan. The score still describes the previous address. Choose Re-Scan to update it.
+          </p>
+        )}
         {report && visible && (
-          <a href="#signals" className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#283647] bg-[#090c14] px-4 py-3 text-xs hover:bg-[#192635] sm:px-6">
-            <span className="inline-flex items-center gap-2 text-slate-200"><Activity size={15} aria-hidden />{rows.length} signals</span>
-            <span className="text-amber-300">{review} to review</span>
-            <span className="text-sky-300">{rows.filter(row => row.status === 'unknown').length} unverified</span>
-            <span className="ml-auto inline-flex items-center gap-1 text-emerald-300">See all <ChevronRight size={14} aria-hidden /></span>
-          </a>
+          <ReportShortcuts rows={rows} onShow={key => signals.current?.show(key)} />
         )}
       </div>
-      {!report && visible && (
-        <nav aria-label="Explore diagnostics" className="grid grid-cols-3 gap-2 sm:gap-4">
-          {sections.map(({ label, detail, href, Icon, color, icon }) => (
-            <Link key={label} href={href} prefetch={false} className="group flex min-w-0 flex-col items-center gap-2 rounded-[15px] border border-white/10 bg-gradient-to-b from-[#11141d] to-[#0b0e16] p-3 shadow-[inset_0_1px_0_#ffffff08] transition-colors hover:border-violet-300/35 sm:flex-row sm:gap-3 sm:px-4 sm:py-3.5">
-              <span className={`grid size-9 shrink-0 place-items-center rounded-xl ring-1 ring-inset ${icon} ${color}`}><Icon aria-hidden size={18} /></span>
-              <span className="min-w-0 text-xs font-semibold text-slate-100 sm:text-sm">
-                {label}<span className="mt-0.5 hidden text-xs font-normal text-slate-400 sm:block">{detail}</span>
-              </span>
-              <ArrowUpRight size={16} aria-hidden className="ml-auto hidden text-slate-500 group-hover:text-white sm:block" />
-            </Link>
-          ))}
-        </nav>
-      )}
+      {!report && visible && <QuickChecks busy={isScanning} />}
       {cleared && !current && !isDemo && <p role="status" className="text-sm text-zinc-300">Checks cleared from this tab. Saved report links still work.</p>}
       {scan.scanStopped && !isDemo && <p role="status" className="text-sm text-zinc-300">Scan stopped. No report was saved.{current && ' Your previous result is still shown.'}</p>}
       {scan.isError && !isDemo && (
@@ -188,7 +169,6 @@ export function ScanDashboard() {
         <section className="space-y-2 text-sm text-zinc-300">
           <h2 id="scan-result" tabIndex={-1} className="scroll-mt-24 text-lg font-semibold text-zinc-100 focus:outline-none">{isScanning || scan.isError ? 'Previous scan' : 'Your scan'} · {new Date(current.meta.timestamp * 1000).toLocaleString()}</h2>
           <p>{current.meta.saved === false ? 'This result is only in this tab. It does not update when your connection changes.' : 'This is the copy you saved with a link. It does not update when your connection changes.'}</p>
-          {changed && <p className="text-amber-200">Your public IP is now different from the one in this scan. Choose Re-Scan to compare.</p>}
           {hidden && <p>Show IP to view details that can contain addresses.</p>}
         </section>
       )}
@@ -206,9 +186,9 @@ export function ScanDashboard() {
       )}
       {visible && (
         <>
-          {report && <SignalSummary key={isDemo ? 'demo-signals' : `signals-${run}`} rows={rows} isDemo={isDemo} />}
+          {report && <SignalSummary ref={signals} key={isDemo ? 'demo-signals' : `signals-${run}`} rows={rows} isDemo={isDemo} />}
           <ConnectionSummary key={isDemo ? 'demo-profile' : `profile-${run ?? "local"}`} connection={value} report={report} isDemo={isDemo} />
-          <FingerprintStrip key={isDemo ? 'demo' : run ?? 'local'} report={report} isDemo={isDemo} busy={isScanning} audioHash={isDemo ? undefined : session?.reading.audio_hash} />
+          {report && <FingerprintStrip key={isDemo ? 'demo' : run} report={report} isDemo={isDemo} busy={isScanning} audioHash={isDemo ? undefined : session?.reading.audio_hash} />}
         </>
       )}
       {report && visible && (
@@ -221,7 +201,6 @@ export function ScanDashboard() {
           <DeviceReadings report={report} />
         </div>
       )}
-      {!report && <QuickChecks />}
     </>
   );
 }

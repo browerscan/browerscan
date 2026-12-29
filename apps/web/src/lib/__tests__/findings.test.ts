@@ -37,20 +37,55 @@ describe('findings', () => {
 
 describe('otherChecks', () => {
   it('never lists missing evidence as a match', () => {
-    const { matched, missing } = otherChecks(report(r => {
+    const { matched, observed, missing } = otherChecks(report(r => {
       r.score.deductions = [];
       r.network.leaks.webrtc = { status: 'SAFE', ip: '', region: '' };
       r.consistency.timezone_check = { status: 'UNKNOWN', evidence: 'No data' };
       r.consistency.language_check = { status: 'UNKNOWN', evidence: 'No data' };
       r.consistency.os_check = { status: 'UNKNOWN', evidence: 'Hidden' };
     }));
-    expect(matched.map(n => n.key)).toEqual(['automation']);
+    expect(matched).toEqual([]);
+    expect(observed.map(n => n.key)).toEqual(['automation']);
     expect(missing.map(n => n.key)).toEqual(['webrtc', 'timezone_check', 'language_check', 'os_check', 'dns']);
   });
 
   it('does not repeat a finding as a check', () => {
-    const { matched, missing } = otherChecks(report(r => { r.score.deductions = deductions; }));
-    expect([...matched, ...missing].map(n => n.key)).toEqual(['os_check', 'automation', 'dns']);
+    const { matched, review, observed, missing } = otherChecks(report(r => { r.score.deductions = deductions; }));
+    expect(matched.map(n => n.key)).toEqual(['os_check']);
+    expect(observed.map(n => n.key)).toEqual(['automation']);
+    expect(missing.map(n => n.key)).toEqual(['dns']);
+    expect(review.map(n => n.key)).toEqual(['vpn']);
+  });
+
+  it('separates unscored warnings from matches and shares only the review labels', () => {
+    const scan = report(r => {
+      r.score = { total: 100, grade: 'A+', verdict: 'Low Risk', deductions: [] };
+      r.network.risk.is_vpn = false;
+      r.network.leaks.webrtc = { status: 'WARN', ip: '8.8.8.8', region: '', reason: 'Same network' };
+      r.consistency.timezone_check = { status: 'WARN', evidence: 'Private timezone detail' };
+      r.consistency.os_check = { status: 'WARN', evidence: 'Private graphics detail' };
+    });
+    const { matched, review, observed } = otherChecks(scan);
+    expect(matched.map(n => n.key)).toEqual(['language_check']);
+    expect(review.map(n => n.key)).toEqual(['webrtc', 'timezone_check', 'os_check']);
+    expect(observed.map(n => n.key)).toEqual(['automation']);
+    expect(findings(scan)).toEqual([]);
+    const summary = supportSummary(scan);
+    expect(summary).toContain('Review without deduction: WebRTC; Time zone vs IP; Graphics vs OS');
+    expect(summary).toContain('Matched: Language vs IP');
+    expect(summary).not.toMatch(/8\.8\.8\.8|Private timezone detail|Private graphics detail|Automation signals/);
+  });
+
+  it('requires supporting readings even when an older scan says SAFE or PASS', () => {
+    const scan = report(r => {
+      r.score.deductions = [];
+      r.network.leaks.webrtc = { status: 'SAFE', ip: '8.8.8.8', region: '' };
+      r.fingerprint.hardware.webgl_renderer = 'unsupported';
+      r.fingerprint.software.languages = [];
+    });
+    const { matched, missing } = otherChecks(scan);
+    expect(matched).toEqual([]);
+    expect(missing.map(n => n.key)).toEqual(expect.arrayContaining(['webrtc', 'language_check', 'os_check']));
   });
 });
 

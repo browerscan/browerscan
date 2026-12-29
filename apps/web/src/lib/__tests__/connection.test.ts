@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseConnection, publicAddress } from '../connection';
+import { dashboardAddress, parseConnection, publicAddress } from '../connection';
 import { riskItems, webRtcStatus } from '../network-evidence';
 import { sampleReport } from '../sample-report';
 
@@ -36,6 +36,42 @@ describe('Current connection', () => {
       '2001:2::1', '3fff::2', '2002::1', '2606:::1', '2606:aa:aa:bb:cc:ee:ff:11:22']) {
       expect(publicAddress(ip), ip).toBeUndefined();
     }
+  });
+});
+
+describe('Dashboard address', () => {
+  const trace = { ip: '1.1.1.1', family: 'IPv4' as const, seen: 1000 };
+  const scanIp = '8.8.8.8';
+
+  it('prefers a valid scan over an older, simultaneous or absent trace', () => {
+    for (const connection of [trace, { ...trace, seen: 999 }, undefined]) {
+      expect(dashboardAddress(scanIp, 1000, connection)).toEqual({ ip: scanIp, fromScan: true, changed: false });
+    }
+    expect(dashboardAddress(scanIp, undefined, undefined)).toEqual({ ip: scanIp, fromScan: true, changed: false });
+  });
+  it('prefers a newer trace and reports only a confirmed difference', () => {
+    const newer = { ...trace, seen: 1001 };
+    expect(dashboardAddress(scanIp, 1000, newer)).toEqual({ ip: trace.ip, fromScan: false, changed: true });
+    expect(dashboardAddress(trace.ip, 1000, newer)).toEqual({ ip: trace.ip, fromScan: false, changed: false });
+    expect(dashboardAddress(scanIp, undefined, newer)).toEqual({ ip: trace.ip, fromScan: false, changed: false });
+  });
+  it('ignores missing or invalid addresses regardless of timing', () => {
+    const invalidTrace = { ...trace, ip: '192.168.1.1', seen: 1001 };
+    expect(dashboardAddress(scanIp, 1000, invalidTrace)).toEqual({ ip: scanIp, fromScan: true, changed: false });
+    for (const invalidScan of [undefined, '', 'invalid', '10.0.0.1']) {
+      expect(dashboardAddress(invalidScan, 1000, trace)).toEqual({ ip: trace.ip, fromScan: false, changed: false });
+      expect(dashboardAddress(invalidScan, 1000, { ...trace, seen: 1001 })).toEqual({ ip: trace.ip, fromScan: false, changed: false });
+      expect(dashboardAddress(invalidScan, 1000, invalidTrace)).toEqual({ ip: undefined, fromScan: false, changed: false });
+      expect(dashboardAddress(invalidScan, 1000, undefined)).toEqual({ ip: undefined, fromScan: false, changed: false });
+    }
+  });
+  it('compares canonical IPv6 addresses while preserving the selected spelling', () => {
+    const expanded = '2606:4700:4700:0000:0000:0000:0000:1111';
+    const compressed = '2606:4700:4700::1111';
+    const ipv6Trace = { ip: expanded, family: 'IPv6' as const, seen: 1001 };
+    expect(dashboardAddress(compressed, 1000, ipv6Trace)).toEqual({ ip: expanded, fromScan: false, changed: false });
+    expect(dashboardAddress(expanded, 1001, { ...ipv6Trace, ip: compressed })).toEqual({ ip: expanded, fromScan: true, changed: false });
+    expect(dashboardAddress('2606:4700:4700::1001', 1000, ipv6Trace)).toEqual({ ip: expanded, fromScan: false, changed: true });
   });
 });
 

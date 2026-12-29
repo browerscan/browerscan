@@ -14,12 +14,13 @@ type Props = {
   onDemo?: () => void;
   isScanning: boolean;
   guided: boolean;
+  addressChanged: boolean;
 };
 
 const primary = 'scan-primary inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#5de4bf] px-2 text-sm font-semibold text-[#06221e] transition-colors hover:bg-emerald-200 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-white';
 const secondary = 'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[.035] px-2 text-[13px] font-medium text-slate-100 hover:bg-[#1b2c3c] disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-emerald-300';
 
-export function ActionPanel({ report, onRescan, onStop, isScanning, onDemo, guided }: Props) {
+export function ActionPanel({ report, onRescan, onStop, isScanning, onDemo, guided, addressChanged }: Props) {
   const demo = report?.meta.scan_id === 'demo-scan-id';
   const label = isScanning ? 'Stop scan' : demo ? 'Start Scan' : report ? 'Re-Scan' : guided ? 'Scan baseline' : 'Start live scan';
   const Icon = isScanning ? Square : report && !demo ? RefreshCw : ScanLine;
@@ -42,7 +43,9 @@ export function ActionPanel({ report, onRescan, onStop, isScanning, onDemo, guid
         <p role="status" className="text-xs text-amber-200">Showing the previous scan until this check finishes.</p>
       ) : (
         <div className="grid grid-cols-1 gap-2">
-          <ReportSharing report={report} />
+          {addressChanged && report.meta.saved === false
+            ? <p className="text-xs leading-5 text-amber-200">Re-scan this IP before creating a share link.</p>
+            : <ReportSharing report={report} />}
           {!demo && <CopySummary report={report} className={secondary} />}
         </div>
       ))}

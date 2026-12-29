@@ -36,6 +36,7 @@ function completeReport(value: unknown): ScanReport {
 /** One finished scan. Report and readings always belong together, and `run` tells scans apart. */
 type Session = {
   run: string;
+  completedAt: number;
   report: ScanReport;
   reading: Reading;
   previous?: ScanReport;
@@ -81,7 +82,7 @@ export function useScanTrigger() {
       if (controller.signal.aborted || active.current !== controller) return;
       // Only the latest result retains its readings for an explicit link request.
       queryClient.setQueryData<Session>(SESSION, before => ({
-        run: crypto.randomUUID(), report, reading, previous: before?.report,
+        run: crypto.randomUUID(), completedAt: Date.now(), report, reading, previous: before?.report,
         history: before ? [before.report, ...(before.history ?? [])].slice(0, 4) : []
       }));
     },

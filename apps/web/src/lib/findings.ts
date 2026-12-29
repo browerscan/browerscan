@@ -1,5 +1,6 @@
 import type { ScanReport } from '@browserscan/types';
 import { present, presentJoined } from './present';
+import { signalRows } from './signal-rows';
 
 export type Reading = { label: string; value: string };
 
@@ -147,37 +148,35 @@ export function findings(report: ScanReport): Finding[] {
     });
 }
 
-const CHECKS = [
-  { key: 'timezone_check', label: 'Time zone fits the IP location', codes: ['TZ_MISMATCH'] },
-  { key: 'language_check', label: 'Language fits the IP country', codes: ['LANG_MISMATCH', 'LANG_WARN'] },
-  { key: 'os_check', label: 'Graphics fit the reported system', codes: ['OS_MISMATCH'] }
-] as const;
+const CHECKS: Record<string, { codes: string[]; field?: keyof ScanReport['consistency'] }> = {
+  webrtc: { codes: ['WEBRTC_LEAK'] },
+  timezone: { field: 'timezone_check', codes: ['TZ_MISMATCH'] },
+  language: { field: 'language_check', codes: ['LANG_MISMATCH', 'LANG_WARN'] },
+  'graphics-os': { field: 'os_check', codes: ['OS_MISMATCH'] },
+  automation: { codes: ['BOT_DETECTED'] }
+};
 
-/** Checks with a positive reading, and checks that produced no usable evidence. A gap is never a pass. */
-export function otherChecks(report: ScanReport): { matched: Note[]; missing: Note[] } {
+/** Score deductions are explained above. Use the signal cards' evidence rules for the rest. */
+export function otherChecks(report: ScanReport) {
   const matched: Note[] = [];
+  const review: Note[] = [];
+  const observed: Note[] = [];
   const missing: Note[] = [];
+  const groups = { match: matched, attention: review, observed, unknown: missing };
   const codes = new Set(report.score.deductions.map(d => d.code));
-  const { webrtc } = report.network.leaks;
 
-  if (!codes.has('WEBRTC_LEAK')) {
-    if (webrtc.status === 'SAFE' && present(webrtc.ip)) {
-      matched.push({ key: 'webrtc', label: 'WebRTC shows the same address', detail: webrtc.ip });
-    } else if (webrtc.status === 'WARN') {
-      matched.push({ key: 'webrtc', label: 'WebRTC uses the same network', detail: webrtc.reason ?? webrtc.ip });
-    } else {
-      missing.push({ key: 'webrtc', label: 'WebRTC address', detail: webrtc.reason ?? 'No conclusive public address was seen. Your browser or an extension may hide it.' });
+  for (const row of signalRows(report)) {
+    const check = CHECKS[row.key];
+    if (!check) {
+      if (row.group === 'Network' && row.status === 'attention' && !codes.has('IP_RISK') &&
+        !(row.key === 'vpn' && codes.has('VPN_DETECTED'))) {
+        review.push({ key: row.key, label: row.label, detail: row.detail });
+      }
+      continue;
     }
-  }
-  for (const { key, label, codes: own } of CHECKS) {
-    if (own.some(code => codes.has(code))) continue;
-    const { status, evidence: detail } = report.consistency[key];
-    if (status === 'PASS') matched.push({ key, label, detail });
-    else if (status === 'WARN') matched.push({ key, label: `${label}, roughly`, detail });
-    else missing.push({ key, label, detail });
-  }
-  if (!codes.has('BOT_DETECTED')) {
-    matched.push({ key: 'automation', label: 'No automation markers found', detail: 'This cannot prove that a person is using the browser.' });
+    if (check.codes.some(code => codes.has(code))) continue;
+    const evidence = check.field && row.status !== 'unknown' ? report.consistency[check.field].evidence : null;
+    groups[row.status].push({ key: check.field ?? row.key, label: row.label, detail: evidence || row.detail });
   }
   if (report.network.risk.checked === false) {
     missing.push({ key: 'reputation', label: 'IP reputation', detail: 'The lookup service did not answer. Proxy, VPN and Tor listings are unknown.' });
@@ -185,5 +184,5 @@ export function otherChecks(report: ScanReport): { matched: Note[]; missing: Not
     missing.push({ key: 'reputation', label: 'Partial IP reputation', detail: 'Some provider fields were missing. Only confirmed labels count as evidence.' });
   }
   missing.push({ key: 'dns', label: 'DNS resolver', detail: 'A scan does not test DNS. The leak test shows which DNS servers answer for you.' });
-  return { matched, missing };
+  return { matched, review, observed, missing };
 }

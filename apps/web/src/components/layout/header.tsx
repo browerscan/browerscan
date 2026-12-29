@@ -13,10 +13,16 @@ import {
 import { cn } from '@/lib/utils';
 import { ReportNavigationLink } from './report-navigation-link';
 
-type Destination = { label: string; href: string; icon: LucideIcon; keywords: string };
+type Destination = { label: string; href: string; icon: LucideIcon; keywords: string; aliases?: string[] };
 type Group = { title: string; icon: LucideIcon; color: string; href?: string; items: Destination[] };
 
-const systemIcons = { javascript: CodeXml, 'client-hints': ScanFace, features: Layers3, 'do-not-track': Shield, timezone: Clock3 };
+const systemLinks = {
+  javascript: { icon: CodeXml, aliases: ['js', 'ua', 'user agent'] },
+  'client-hints': { icon: ScanFace, aliases: ['ua ch', 'sec ch ua'] },
+  features: { icon: Layers3, aliases: ['apis'] },
+  'do-not-track': { icon: Shield, aliases: ['dnt', 'gpc'] },
+  timezone: { icon: Clock3, aliases: ['tz', 'utc', 'timezone'] }
+};
 
 const dashboard: Destination = { label: 'Dashboard', href: '/', icon: LayoutDashboard, keywords: 'home score live scan compare' };
 const groups: Group[] = [
@@ -24,7 +30,7 @@ const groups: Group[] = [
     title: 'Network & IP', icon: Network, color: 'text-sky-400', href: '/tools',
     items: [
       { label: 'IP Lookup', href: '/tools/ip-lookup', icon: Globe2, keywords: 'address location isp asn reputation' },
-      { label: 'WebRTC leak', href: '/tools/leak-test#webrtc', icon: Radio, keywords: 'ice stun vpn webrtc leak test' },
+      { label: 'WebRTC leak', href: '/tools/leak-test#webrtc', icon: Radio, aliases: ['rtc'], keywords: 'ice stun vpn webrtc leak test' },
       { label: 'DNS leak test', href: '/tools/leak-test#dns', icon: Server, keywords: 'resolvers vpn dns' },
       { label: 'HTTP Headers', href: '/tools/headers', icon: FileCode2, keywords: 'request http accept user agent' },
       { label: 'IPv6 connectivity', href: '/tools/leak-test#ipv6', icon: Network, keywords: 'leak test ip address' },
@@ -35,7 +41,7 @@ const groups: Group[] = [
     title: 'Browser & system', icon: Monitor, color: 'text-violet-400', href: '/tools#system',
     items: [
       ...systemTools.map(({ id, title, description }) => ({
-        label: title, href: '/tools/system/' + id, icon: systemIcons[id], keywords: id + ' ' + description
+        label: title, href: '/tools/system/' + id, ...systemLinks[id], keywords: id + ' ' + description
       })),
       { label: 'Cookie analyzer', href: '/tools/cookie-check', icon: Cookie, keywords: 'storage cookies' }
     ]
@@ -75,6 +81,27 @@ const groups: Group[] = [
     ]
   }
 ];
+
+const destinations: Destination[] = [dashboard, ...groups.flatMap(({ title, icon, href, items }) => [
+  ...(href ? [{ label: title, href, icon, keywords: href === '/tools' ? 'tools' : '' }] : []),
+  ...items.map(item => ({ ...item, keywords: item.keywords + ' ' + title }))
+])];
+
+function normalize(text: string) {
+  return text.toLowerCase().replace(/[-_\s]+/g, ' ').trim();
+}
+
+function searchDestinations(term: string) {
+  const words = term.split(' ');
+  return destinations.flatMap(item => {
+    const label = normalize(item.label);
+    const terms = normalize([label, item.keywords, ...(item.aliases ?? [])].join(' '));
+    if (!words.every(word => terms.includes(word))) return [];
+    const rank = label === term || item.aliases?.includes(term) ? 0
+      : label.startsWith(term) ? 1 : label.includes(term) ? 2 : 3;
+    return [{ item, rank }];
+  }).sort((a, b) => a.rank - b.rank);
+}
 
 const desktopQuery = '(min-width: 1024px)';
 function subscribeToWidth(notify: () => void) {
@@ -129,14 +156,8 @@ export function Header() {
     return () => window.removeEventListener('keydown', shortcut);
   }, []);
 
-  const words = query.trim().toLowerCase().split(/\s+/);
-  const matches = (item: Destination, title = '') => {
-    const haystack = [item.label, item.keywords, title].join(' ').toLowerCase();
-    return words.every(word => haystack.includes(word));
-  };
-  const filtered = groups.map(group => ({ ...group, items: group.items.filter(item => matches(item, group.title)) }))
-    .filter(group => group.items.length > 0);
-  const showDashboard = matches(dashboard);
+  const term = normalize(query);
+  const results = term ? searchDestinations(term) : null;
   const hashTarget = pathname + fragment;
   const active = fragment && groups.some(group => group.items.some(item => item.href === hashTarget))
     ? hashTarget : pathname === '/tools/leak-test' ? '/tools/leak-test#webrtc' : pathname;
@@ -175,14 +196,25 @@ export function Header() {
     <header
       className="sticky top-0 z-50 border-b border-white/[.085] bg-[#090c13] text-slate-100 lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-[252px] lg:flex-col lg:border-b-0 lg:border-r"
       onKeyDown={event => {
-        if (event.key !== 'Escape') return;
-        if (menuOpen) {
+        if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+        const input = search.current;
+        const target = event.target;
+        if (!(target instanceof HTMLElement)) return;
+        if (event.key === 'Escape' && (menuOpen || query || nav.current?.contains(target))) {
+          event.preventDefault();
           closeMenu();
-          trigger.current?.focus();
-        } else if (query) {
-          setQuery('');
-          search.current?.focus();
+          (desktop ? input : trigger.current)?.focus();
+          return;
         }
+        if (!input || !nav.current || (target !== input && !(target instanceof HTMLAnchorElement && nav.current.contains(target)))) return;
+        const enter = target === input && event.key === 'Enter';
+        if (!enter && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+        const links = Array.from(nav.current.querySelectorAll<HTMLAnchorElement>('a[href]'));
+        event.preventDefault();
+        if (enter && term) return links[0]?.click();
+        const step = event.key === 'ArrowUp' ? -1 : 1;
+        const index = target === input && step < 0 ? links.length : links.findIndex(link => link === target);
+        (links[index + step] ?? input).focus();
       }}
       onBlur={event => {
         if (menuOpen && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) closeMenu();
@@ -235,15 +267,7 @@ export function Header() {
                 setQuery(event.target.value);
                 nav.current?.scrollTo(0, 0);
               }}
-              onKeyDown={event => {
-                if (event.key === 'Enter' || event.key === 'ArrowDown') {
-                  const first = nav.current?.querySelector<HTMLAnchorElement>('a[data-destination]');
-                  if (!first) return;
-                  event.preventDefault();
-                  if (event.key === 'Enter' && query.trim()) first.click();
-                  else first.focus();
-                }
-              }}
+              aria-controls="test-navigation" enterKeyHint="go"
               autoComplete="off" spellCheck={false} aria-label="Search tests" placeholder="Search tests" aria-keyshortcuts="/"
               className="h-11 min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-slate-400 lg:h-9 lg:text-[13px] [&::-webkit-search-cancel-button]:hidden"
             />
@@ -254,9 +278,16 @@ export function Header() {
             ) : <kbd aria-hidden="true" className="hidden rounded border border-[#344155] px-1.5 font-mono text-xs lg:block">/</kbd>}
           </div>
           <nav ref={nav} id="test-navigation" aria-label="Browser tests" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 [scrollbar-width:thin] [scrollbar-color:#2c3342_transparent]">
-            {showDashboard && destination(dashboard)}
-            {filtered.map(({ title, href, items, icon: GroupIcon, color }) => {
-              const expanded = !!query.trim() || !collapsed.has(title);
+            {results ? (
+              <>
+                <p role="status" className="px-3 pb-2 text-xs text-slate-400">
+                  {results.length ? `${results.length} ${results.length === 1 ? 'match' : 'matches'}` : 'No matches. Try a test name or clear the search.'}
+                </p>
+                {results.map(({ item }) => destination(item))}
+              </>
+            ) : destination(dashboard)}
+            {!results && groups.map(({ title, href, items, icon: GroupIcon, color }) => {
+              const expanded = !collapsed.has(title);
               const groupLabel = cn('flex min-h-11 flex-1 items-center gap-2 rounded-lg pl-2.5 text-[11px] font-bold uppercase tracking-[0.135em] lg:min-h-9', pathname === href ? 'text-[#5de4bf]' : 'text-slate-400');
               return (
                 <div key={title} className="mt-2">
@@ -267,26 +298,23 @@ export function Header() {
                         <GroupIcon size={15} aria-hidden className={color} />{title}
                       </ReportNavigationLink>
                     ) : <span className={groupLabel}><GroupIcon size={15} aria-hidden className={color} />{title}</span>}
-                    {!query.trim() && (
-                      <button type="button" aria-label={`${expanded ? 'Collapse' : 'Expand'} ${title}`} aria-expanded={expanded}
-                        className={cn(control, 'lg:size-8')}
-                        onClick={() => {
-                          const next = new Set(collapsed);
-                          if (expanded) next.add(title);
-                          else next.delete(title);
-                          setCollapsed(next);
-                        }}>
-                        <ChevronDown size={15} aria-hidden className={expanded ? '' : '-rotate-90'} />
-                      </button>
-                    )}
+                    <button type="button" aria-label={`${expanded ? 'Collapse' : 'Expand'} ${title}`} aria-expanded={expanded}
+                      className={cn(control, 'lg:size-8')}
+                      onClick={() => {
+                        const next = new Set(collapsed);
+                        if (expanded) next.add(title);
+                        else next.delete(title);
+                        setCollapsed(next);
+                      }}>
+                      <ChevronDown size={15} aria-hidden className={expanded ? '' : '-rotate-90'} />
+                    </button>
                   </div>
                   {expanded && items.map(destination)}
                 </div>
               );
             })}
-            {!showDashboard && !filtered.length && <p role="status" className="px-3 py-4 text-sm text-slate-300">No matches. Try a test name or clear the search.</p>}
           </nav>
-          {!query.trim() && <ScanTrend />}
+          {!results && <ScanTrend onNavigate={closeMenu} />}
         </div>
       )}
     </header>
